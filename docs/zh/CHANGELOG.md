@@ -7,6 +7,79 @@
 发布版本标识采集器。Blueprint 模式版本和压缩样本编码是各自独立的兼容性契约；
 请参阅 [FORMAT.md](FORMAT.md) 和[压缩测量](COMPRESSION_MEASUREMENT.md)。
 
+## 1.6.1
+
+### 捕获和操作人员修复
+
+- 演示文稿生成过程会检查 PowerPoint 路径是否与输入或输出 Blueprint 路径不同，然后再写入任何一个文件。
+- MySQL 和 SQL Server 的备用捕获会针对未测量的长度输出 `len_avg = 0`。 声明的列宽度不再显示为观察到的平均值。
+- PostgreSQL 授予权限的脚本如果收集器密码为空或仍为占位符，就会以错误状态退出。
+- PostgreSQL 移除操作默认使用与配置相同的 schema 范围。对于选定的范围，将每个层级的逗号分隔的 schema 列表复制到撤销脚本中。额外的权限，例如 UPDATE，会阻止移除并导致事务回滚。
+- 从解压后的源代码包构建的版本会报告原始版本信息，以及一个未知的 working-tree 状态。
+- 审计记录会记录提供的编译器版本，或者当构建过程中未提供任何编译器版本时，会记录 `rustc-unspecified`。
+
+### 从源代码构建
+
+- 使用 Rust 1.99.1 构建发布版二进制文件，并在发布来源记录中注明确切的编译器。普通源代码构建可使用已安装的、版本等于或高于 `Cargo.toml` 所规定最低版本的编译器，无需下载发布构建所用的编译器。
+
+### PostgreSQL 类型证据
+
+- 将 PostgreSQL `timestamp(n) with time zone` 列的可移植 `type` 从 `timestamp` 更正为 `timestamptz`，与普通 `timestamptz` 声明的现有映射保持一致。与 1.6.0 Blueprint 比较时会显示此类型变化。
+- 请保留站点自定义的 PostgreSQL 类型名称的私有性，即使该类型是在 `pg_catalog` 中创建的；原生声明需要提供其内置来源的证据。
+- 保留适用于安全清理功能的 PostgreSQL 目录声明，包括内置的基础类型、范围类型和多范围类型，以及经过批准的 `citext`、`vector`、`halfvec`、`sparsevec`、`hstore`、`geometry` 和 `geography` 扩展类型。在声明被写入之前，会移除模式前缀。包含引号标识符的规范声明，包括 PostgreSQL 的内置 `"char"`，仍然会被省略。
+- 请将站点自定义的域类型、枚举类型、组合类型、其他扩展以及其他用户自定义的类型名称，排除在 Blueprint 之外。如果可选的类型来源查询无法完成，受影响的新声明将被省略，但不会撤回表的或列的清单。如果某行可选数据无法读取，则仅省略该行的具体信息，而其他可读的信息仍然可用。强制性的列目录仍然提供内置的时间和时间戳声明。
+- 添加 PostgreSQL 时间和时间戳声明，保留声明的精度和时区信息，但不保留源标识符。
+- 记录 PostgreSQL 列的结构信息：`type_kind` 用于数组、域、复合、范围和枚举类型的列，
+  `member_count` 用于精确的枚举成员数，`domain_has_check` 包括从基础域继承的 CHECK
+  约束。绝不写入类型名称或枚举标签。如果该可选查询无法完成，则仅省略这些信息。
+
+### 安全性和依赖关系
+
+- 更新 Arrow、Parquet、TLS、异步运行时和压缩依赖项栈，升级到当前兼容的版本，并包含相应的第三方声明和许可文件。移除未维护的
+  `rustls-pemfile` 依赖项，使用 `rustls-pki-types` 中维护的 PEM
+  支持；安全检查仅保留已记录的例外情况，对于没有补丁版本的依赖项。
+- MySQL `verify-ca` 根据类型化错误对 rustls 的证书名称失败进行分类。该模式无需匹配主机名即可验证提供的 CA
+  链，而其他所有证书失败仍是致命错误。
+
+- 接受包含 PEM 证书捆绑包或单个 DER 证书的 SQL Server CA 文件。对于由较旧的 Windows PowerShell 版本写入的文件，会忽略开头的 UTF-8 字节顺序标记。
+- 接受以 UTF-8 字节序标记开头的 PostgreSQL 和 MySQL CA 文件，就像 SQL Server 已经做的那样。
+
+### 共享 Blueprint 核心
+
+- 共享的 Blueprint 核心库，该库用于读取和验证 Blueprint 文件，已进行内部修正。Blueprint 输出结果，来自 CLI，未受到这些修正的影响。
+
+### Oracle 预览数据采集包
+
+- 本版本中，Oracle Basic DBA 的采集脚本发生了变化，因此其记录的脚本摘要也发生了变化。请使用随 1.6.1 提供的采集包。使用早期版本采集包生成的假脱机文件 将被 `DBP1505E` 拒绝，必须重新采集。
+
+### 演示文稿
+
+- 更新标题页，使用DBWarp Blueprint的标识、Blueprint Sky的配色方案，并在右下角放置DBWarp的标志。其他页面的配色方案保持不变。
+- 在每个内容幻灯片的页脚中显示 DBWarp Blueprint 标识，大小与之前的文字标识相同。
+
+### 终端
+
+- 终端标识现在是根据宽度选择的 DBWarp Blueprint 组合标识：从 90 列起显示为一行，从 48 列起将 DBWarp 置于 Blueprint 上方，在更窄的终端中则显示纯文本名称。宽度从 Windows、Linux 和 macOS 的控制台读取。
+- `--help` 和 `--version` 仅在输出到终端时显示标识，因此通过管道传输或捕获的输出仅包含文本。`--banner` 始终显示该标识。
+- DBWarp 标志的 `half`、`blocks` 和 `braille` 采样渲染已停用。`--banner-mode` 仍接受这些值，并且每个值都会显示 DBWarp Blueprint 组合标识。
+
+### SQL Server 源环境
+
+- 针对除 `none` 之外的每种对象详情模式（`summary`、`graph` 和
+  `analyzed`），请求可选的 SQL Server 操作系统容量信息。使用 `--artifact-detail none` 时不会请求容量。DMV
+  不可用时，只会降低源环境补充信息的完整性。
+
+### 操作员和演示文稿的措辞
+
+- Oracle 预览失败时，使用稳定且不含标识符的原因标记，而不是特定于实现的诊断名称。简化 Oracle 警告、CLI
+  帮助、演示文稿元数据和信任幻灯片，使其描述操作员可见的行为，而不是内部实现类型或方法。
+
+
+- 无法写入可选的 PowerPoint 演示文稿时，保留已完成的 Blueprint。该命令会报告
+  `DBP1506W` 并成功退出。
+- 所需目录数据导致一个或多个选定的 Oracle 所有者被省略时，保留所有可读取的
+  所有者并报告 `DBP1431W`。
+
 ## 1.6.0
 
 ### Blueprint schema v7

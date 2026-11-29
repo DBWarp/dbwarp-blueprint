@@ -45,6 +45,14 @@ Il lit :
 - le nombre approximatif de lignes ;
 - la taille des tables et des index ;
 - les familles de types des colonnes, leur nullabilité et, lorsqu'elles sont disponibles, les statistiques de longueur arrondies ;
+- des déclarations de types natives nettoyées lorsqu’elles sont prises en
+  charge. PostgreSQL enregistre, sans préfixe de schéma, les déclarations des
+  types intégrés et des extensions approuvées pouvant être sérialisées après
+  nettoyage, mais n’écrit jamais les noms de domaines, d’énumérations, de
+  types composites ou d’autres types définis sur le site. Si la requête
+  facultative sur l’origine du type ne peut pas aboutir, ces déclarations sont
+  omises sans retirer l’inventaire des tables ou des colonnes ;
+- PostgreSQL informations structurelles concernant les colonnes, sans noms de types ni étiquettes d'énumération : `type_kind` (`array`, `domain`, `composite`, `range`, ou `enum`), le nombre exact, strictement positif, de membres de l’énumération (`member_count`) (les membres sont comptés sans sélectionner ni conserver leurs étiquettes), et `domain_has_check`, qui enregistre si un domaine, ou un domaine de base qu'il hérite, possède une contrainte CHECK. Si la requête optionnelle concernant le type structurel échoue, seules ces informations sont omises ;
 - le type d'index, son unicité et les ordinaux anonymisés des colonnes ;
 - la structure du graphe des clés étrangères lorsqu'elle est disponible ;
 - les bandes approximatives de capacité de la source renvoyées, dans la mesure du possible, par le point de terminaison de la base ;
@@ -64,9 +72,16 @@ de base de données.
 
 PostgreSQL et MySQL exposent un paramètre de tampon de base de données en dessous des droits minimaux habituels, de sorte que la mémoire constitue une preuve partielle, avec pour base `database-buffer-cache`, et l'utilisation du processeur reste inconnue.
 
-SQL Server requiert uniquement une capacité d'environnement source avec `--artifact-detail graph` ou `analyzed`, les modes de niveau supérieur. Les modes de base et standard n'effectuent pas de requête de capacité du système d'exploitation et enregistrent les plages de capacité comme `not-requested`.
-
-Le script amélioré accorde les `VIEW SERVER STATE` (2019) ou `VIEW SERVER PERFORMANCE STATE` (2022/2025) requis à l'échelle du serveur, dans un lot distinct que l'administrateur de base de données peut supprimer. Si une capture améliorée ne peut pas lire la DMV, la capture continue et enregistre le catalogue comme étant illisible, plutôt que d'utiliser des valeurs locales ou d'inventer des capacités.
+SQL Server demande la capacité de l’environnement source avec `--artifact-detail summary`,
+`graph` ou `analyzed`. Avec `--artifact-detail none`, il n’effectue aucune
+requête de capacité du système d’exploitation et enregistre les plages de
+capacité comme `not-requested`. Le script d’autorisation Enhanced fournit les
+privilèges serveur requis `VIEW SERVER STATE` (2019) ou `VIEW SERVER PERFORMANCE STATE` (2022/2025)
+dans un lot séparé qu’un administrateur de base de données peut supprimer. Les
+niveaux d’autorisation inférieurs omettent volontairement ce privilège. Si une
+capture ne peut pas lire la DMV, elle continue et enregistre le catalogue
+comme illisible au lieu d’utiliser les valeurs de la machine locale ou
+d’inventer une capacité.
 
 Ce chemin de capture ne contacte aucune API de cloud, Kubernetes, hyperviseur
 ou système d’exploitation.

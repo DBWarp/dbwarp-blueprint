@@ -100,8 +100,8 @@ Dla wielu źródeł, zamiast tego, przeprowadź test bez faktycznego działania 
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -184,8 +184,7 @@ Podczas pracy na żywo:
   --measure-compression --yes \
   --out blueprint.toml \
   --deck blueprint.pptx \
-  --audit-log blueprint.audit.txt \
-  --yes
+  --audit-log blueprint.audit.txt
 ```
 
 Albo po przeglądzie, bez połączenia z bazą danych:
@@ -229,9 +228,9 @@ Dla wielu źródeł, zamiast udostępniać katalog roboczy, należy utworzyć i 
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
-less customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
+less blueprint-bundle.packed.toml
 ```
 
 Metadane pakietu zachowują identyfikatory źródeł, tagi i identyfikatory grup
@@ -240,6 +239,7 @@ sprawdź je przed przekazaniem.
 
 Sprawdź [Pakiety zbiorów i blueprintów](BATCH_AND_BUNDLES.md), jeśli masz kilka baz danych lub kilka zestawów danych w formacie Parquet lub Avro, lub chcesz udostępnić tylko wybrane źródła lub tabele.
 
+<a id="review-and-share"></a>
 ### Sprawdź i udostępnij
 
 Domyślnie udostępniaj tylko sprawdzony `blueprint.toml` lub spakowany pakiet. Prezentację można dołączyć wyłącznie po sprawdzeniu jej treści i oznaczenia poufności oraz odrębnym zatwierdzeniu zgodnie z polityką organizacji.

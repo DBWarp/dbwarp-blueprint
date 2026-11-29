@@ -56,7 +56,11 @@ MySQL 对采集器的只读 `SELECT` 使用会话本地 `max_execution_time`。S
 
 应用程序没有读取 `~/.pgpass`、`~/.my.cnf`、云凭据文件、SSH 密钥、shell 历史记录或默认数据库密码环境变量的显式回退路径。平台数据库、TLS、DNS 和身份库仍可能读取其自身的系统配置和凭据缓存；当策略要求完整的进程和库清单时，请使用操作系统级跟踪。
 
-对于 PostgreSQL 和 MySQL，提供的 `--tls-ca` PEM 捆绑包会替换编译进二进制文件的 Mozilla 根证书。省略 `--tls-ca` 时，SQL Server 使用操作系统信任存储区；提供的 `.pem` 或 `.crt` 文件必须只包含一个 CA 证书，并替换这些根证书。SQL Server 在两种证书验证模式下都会验证主机名；由于其驱动未实现客户端证书身份验证，工具会以 `DBP1015E` 拒绝 `--tls-cert`/`--tls-key`。
+对于 PostgreSQL 和 MySQL，提供的 `--tls-ca` PEM 捆绑包会替换编译进二进制文件的
+Mozilla 根证书。省略 `--tls-ca` 时，SQL Server 使用操作系统信任存储区；提供的
+`.pem` 或 `.crt` PEM 捆绑包，或一个 `.der` 证书，会替换这些根证书。SQL Server
+在两种证书验证模式下都会验证主机名；由于其驱动未实现客户端证书身份验证，工具会
+以 `DBP1015E` 拒绝 `--tls-cert`/`--tls-key`。
 
 ## 写入的文件
 

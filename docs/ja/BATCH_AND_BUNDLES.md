@@ -13,7 +13,7 @@
 バッチ実行はディレクトリを書き込みます:
 
 ```text
-customer-blueprint-bundle/
+blueprint-bundle/
   bundle.toml
   blueprints/
     erp_pg.blueprint.toml
@@ -31,8 +31,8 @@ customer-blueprint-bundle/
 
 ```bash
 dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 パック形式は、各子 Blueprint をそのソースエントリ配下に埋め込みます。
@@ -149,8 +149,8 @@ member が失敗すると、その run では group が不完全になります�
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -158,8 +158,8 @@ dbwarp-blueprint \
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -185,7 +185,7 @@ Parquet および Avro ソースの場合:
 ソースを一覧表示します:
 
 ```bash
-dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 先頭行は `aggregation`、物理 `sources`、`logical_datasets`、aggregate total、
@@ -197,7 +197,7 @@ source 行は `dataset_relationship`、`dataset_group`、`dataset_scope` を表�
 
 ```bash
 dbwarp-blueprint \
-  --bundle-list customer-blueprint-bundle/bundle.toml \
+  --bundle-list blueprint-bundle/bundle.toml \
   --select tag=erp
 ```
 
@@ -205,7 +205,7 @@ dbwarp-blueprint \
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -214,7 +214,7 @@ dbwarp-blueprint \
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```

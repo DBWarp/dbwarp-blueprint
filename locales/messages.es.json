@@ -54,7 +54,7 @@
     },
     "DBP1009E": {
       "summary": "La fidelidad de la longitud exacta carece de consentimiento explícito",
-      "cause": "Las longitudes exactas de las muestras pueden revelar estadísticas de clientes más precisas y requieren --yes.",
+      "cause": "Las longitudes muestreadas exactas pueden revelar estadísticas de origen más precisas y requieren --yes.",
       "action": "Revise el contrato de comprobación previa y vuelva a ejecutarlo con --length-fidelity exact --yes."
     },
     "DBP1010E": {
@@ -344,7 +344,7 @@
     },
     "DBP1413W": {
       "summary": "La cobertura del conjunto de datos está incompleta",
-      "cause": "Al menos una dimensión de inventario de tablas, recuento de filas o cobertura de tamaños está incompleta o es desconocida, por lo que los totales requieren una salvedad.",
+      "cause": "Al menos una dimensión de inventario de tablas, recuento de filas o cobertura de tamaño está incompleta o desconocida, por lo que los totales son incompletos y no deben considerarse como el conjunto de datos completo.",
       "action": "Revise dataset_scope y sus limitaciones; capture mediante un coordinador consciente de la topología o restaure las pruebas que faltan antes de planificar capacidad."
     },
     "DBP1414W": {
@@ -414,18 +414,28 @@
     },
     "DBP1428W": {
       "summary": "La captura de Oracle Basic se detuvo antes de tiempo",
-      "cause": "La sesión de Oracle se detuvo antes de que se completara cada consulta del catálogo prevista; las tablas, columnas, filas y tamaños ya leídos se conservaron y el Blueprint se marcó como incompleto.",
+      "cause": "La sesión Oracle se detuvo antes de que se completara cada consulta del catálogo prevista. Solo los datos del catálogo leídos antes de la detención están disponibles; los datos necesarios se verifican por separado antes de que se escriba un Blueprint.",
       "action": "Examine el conjunto de datos y las limitaciones del catálogo, corrija la fuente que falló y vuelva a capturar los datos si los datos del catálogo faltantes son necesarios."
     },
     "DBP1429W": {
-      "summary": "La evidencia de catálogo adicional de la captura Oracle Basic está incompleta",
-      "cause": "Se conservaron los datos principales de la tabla, la columna, la fila y el tamaño, mientras que una o más consultas adicionales del catálogo de Oracle no estaban disponibles.",
+      "summary": "Los datos opcionales del catálogo de Oracle Basic no están disponibles",
+      "cause": "Una o más consultas opcionales del catálogo de Oracle no estaban disponibles. Esto por sí solo no impide que se escriba un Blueprint; los datos de catálogo necesarios se verifican por separado.",
       "action": "Revise el catálogo Blueprint y las limitaciones por objeto, corrija los permisos opcionales o la salud del catálogo, y vuelva a capturar los datos del catálogo si son necesarios."
     },
     "DBP1430W": {
       "summary": "No se escribió el flujo sin conexión de Oracle Basic",
       "cause": "El Blueprint se escribió, pero el archivo de transmisión sin conexión opcional no se pudo escribir de forma segura dentro de sus límites configurados.",
       "action": "Mantenga el Blueprint; corrija el destino o el límite del flujo y reinicie solo si se requiere el flujo sin conexión."
+    },
+    "DBP1431W": {
+      "summary": "Uno o más propietarios Oracle fueron omitidos.",
+      "cause": "Los datos del catálogo de tablas o columnas requeridos no estaban disponibles para uno o más propietarios. Los propietarios legibles permanecen en Blueprint.",
+      "action": "Revise en la auditoría el número de propietarios y los fallos de las consultas de catálogo requeridas, corrija los permisos afectados o el estado del catálogo y vuelva a capturar si necesita esos propietarios."
+    },
+    "DBP1506W": {
+      "summary": "No se escribió la presentación PowerPoint opcional",
+      "cause": "El Blueprint se escribió correctamente, pero no se pudo crear o escribir su presentación PowerPoint opcional.",
+      "action": "Conserve el Blueprint; corrija el destino de la presentación, los permisos o el espacio libre y vuelva a ejecutar solo si necesita la presentación."
     },
     "DBP1505E": {
       "summary": "Falló la captura sin conexión de Oracle Basic",

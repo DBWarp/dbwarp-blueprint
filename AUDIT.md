@@ -28,7 +28,7 @@ Only `PATH`, `SystemRoot`, `WINDIR`, `ORACLE_HOME`, `LD_LIBRARY_PATH`,
 the collector separately sets its fixed locale, time-zone, and private
 `TNS_ADMIN` values.
 
-There is no telemetry, license check, version update, cloud API call, or upload
+There is no telemetry, licence check, version update, cloud API call, or upload
 path in the binary.
 
 You can verify with `strace -f -e trace=connect,sendto,recvfrom`,
@@ -44,7 +44,7 @@ The tool reads the inputs selected by the active mode:
 | `--password-file PATH` | If supplied | Reads once. The DBWarp-owned `Secret` buffer zeroizes on drop; database drivers may retain their own copies as documented in SECURITY.md. Refuses group/other-readable mode on Unix. |
 | `--anonymization-key-file PATH` | If supplied | A 32-byte or 64-hex-character HMAC key you hold. Refuses if mode is world/group readable on Unix. The key is never emitted. |
 | `--azure-token-file PATH` | If supplied | SQL Server Entra ID token. Reads once; the DBWarp-owned `Secret` buffer zeroizes on drop. Refuses group/other-readable mode on Unix. |
-| `--tls-ca PATH` | If supplied | Trusted CA PEM read at connect time. PostgreSQL/MySQL accept a bundle; SQL Server accepts exactly one certificate. The supplied file replaces the engine's default roots. |
+| `--tls-ca PATH` | If supplied | Trusted CA file read at connect time. PostgreSQL/MySQL accept a PEM bundle; SQL Server accepts a PEM bundle or one DER certificate and ignores a leading UTF-8 byte-order mark. The supplied file replaces the engine's default roots. |
 | `--tls-cert PATH` | If supplied | PostgreSQL/MySQL client TLS cert (PEM), read at connect time. Rejected for SQL Server with `DBP1015E`. |
 | `--tls-key PATH` | If supplied | PostgreSQL/MySQL client TLS key (PEM). Refuses group/other-readable mode on Unix. Read at connect time; rejected for SQL Server with `DBP1015E`. |
 | `--from-toml PATH` | If supplied | Existing dbwarp-blueprint TOML file, read locally to build a deck without a database connection. |
@@ -53,7 +53,7 @@ The tool reads the inputs selected by the active mode:
 | `--batch-manifest PATH` | If supplied | Manifest and every local input, credential, token, and TLS path it references. |
 | `--bundle-list`, `--bundle-extract`, `--bundle-pack` | If supplied | Bundle TOML plus relative Blueprint files needed for listing, extraction, or packing. |
 | controlling terminal/console (`/dev/tty` on Unix-like systems) | If no password source supplied | Echo-disabled prompt. |
-| (build-time only) `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `.dbwarp-source-revision` in vendored releases, `vendor/*`, `vendor-crates/*` in offline bundles | Only when `./build.sh` runs | Toolchain, source provenance, and standard Cargo build inputs |
+| (build-time only) `release-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `.dbwarp-source-revision` in vendored releases, `vendor/*`, `vendor-crates/*` in offline bundles | Only when `./build.sh` runs | Toolchain, source provenance, and standard Cargo build inputs |
 
 The application has no explicit path to read:
 - `~/.pgpass`, `~/.my.cnf`, `~/.aws/credentials`, `~/.azure/credentials`
@@ -101,10 +101,14 @@ Platform database, TLS, DNS, and integrated-auth libraries can consult their
 own variables and configuration outside this application-level list. Use an
 OS-level trace when policy requires a complete process-and-library inventory.
 
-When `./build.sh` runs, it reads `PINNED_RUST` (override), `ALLOW_NETWORK`
-(opt-in for rustup-init download), `TARGET` (cross-compile target), plus
-the standard cargo / rustup vars. None of these are read by the tool
-itself at runtime.
+When `./build.sh` runs, it reads `ALLOW_NETWORK` (opt-in for rustup-init
+download), `TARGET` (cross-compile target), `DBWARP_BLUEPRINT_FEATURES` (Cargo
+features to enable), `DBWARP_BLUEPRINT_OFFLINE` (require a vendored offline
+build), `DBWARP_BLUEPRINT_BUILD_REVISION` and `DBWARP_BLUEPRINT_BUILD_DIRTY`
+(override the recorded source revision and worktree state),
+`CARGO_TARGET_DIR` (where to find the built binary), `RUSTFLAGS` (extended
+with a path-remapping flag), plus the standard Cargo/rustup variables. None of
+these are read by the tool itself at runtime.
 
 ## Per-run audit log
 
@@ -118,7 +122,7 @@ Sample (Tier 1):
 === dbwarp-blueprint audit ===
 build_source_revision: 0123456789abcdef0123456789abcdef01234567
 build_source_dirty:    false
-build_toolchain:     1.94.0 (vendored)
+build_toolchain:     1.99.1
 mode:                tier-1
 started_at_unix_ms:  1745596800000
 outcome:             ok
@@ -232,7 +236,7 @@ trust_assertions:
   - the anonymization key and source identifiers are not written to the Blueprint
   - artifact summary stores bounded counts and external-prerequisite classes; no object identities or definitions
   - artifact output excludes source object names, SQL text, endpoints, credentials, keys, certificates, and binaries
-  - credential entered through the Secret wrapper and its buffer is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
+  - credential entered through a protected input buffer that is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
 
 run_duration_ms:    142
 finished_at_unix_ms: 1745596800142
@@ -290,7 +294,7 @@ The audit log:
   fields still vary.
 
 **Trust-assertion conditional emission.** The
-"credential entered through the Secret wrapper..." line is emitted only on
+"credential entered through a protected input buffer..." line is emitted only on
 runs where a credential was actually read. Failure paths that abort
 before credential acquisition (URI parse errors, refusal of
 URI-embedded passwords, dry-run, etc.) intentionally do *not* emit

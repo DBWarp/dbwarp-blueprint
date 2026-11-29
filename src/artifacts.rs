@@ -207,7 +207,7 @@ impl RawExternalPrerequisite {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum RawDefinitionSpan {
-    /// The provider already supplied only the executable/declarative body.
+    /// The engine reader already supplied only the executable/declarative body.
     #[default]
     ExecutableBody,
     /// SQL Server exposed a complete CREATE/ALTER module definition; the
@@ -215,8 +215,8 @@ pub enum RawDefinitionSpan {
     SqlServerModule,
     /// PostgreSQL exposed a complete CREATE RULE wrapper.
     PostgreSqlRule,
-    /// A provider requested definition analysis but cannot establish the
-    /// canonical body span. This includes provider-detected wrapped source.
+    /// Definition analysis was requested but the engine reader cannot establish
+    /// the canonical body span. This includes wrapped source detected upstream.
     Unknown,
     /// The artifact has no independently analyzable source body.
     NotApplicable,
@@ -309,9 +309,8 @@ pub fn build_inventory(
 /// Assign anonymous schema identifiers over the complete emitted namespace.
 ///
 /// Table and artifact collectors run independently, so a selected schema can
-/// legitimately contain only non-table objects. Building this map from tables
-/// alone silently erased that artifact's schema association. Keep the union in
-/// one helper so every engine uses the same keyed ordering rule.
+/// legitimately contain only non-table objects. Build the map from their union
+/// so every engine uses the same keyed ordering rule.
 pub fn schema_ids_for_capture<'a>(
     table_schemas: impl IntoIterator<Item = &'a str>,
     raw_artifacts: &[RawArtifact],
@@ -1127,7 +1126,7 @@ fn analyze_language(raw: &RawLanguageAnalysis) -> LanguageFeatureCensus {
     let scrubbed = scrub_sql(definition, &dialect);
     let tokens = sql_tokens(&scrubbed);
     // Oracle exposes wrapped source as readable text. Refuse to measure it in
-    // the shared analyzer even when a provider accidentally passes the bytes
+    // the shared analyzer even when an engine reader passes the bytes
     // through; otherwise obfuscation tokens would look like real PL/SQL.
     if dialect == "plsql" && is_wrapped_plsql(&tokens) {
         return empty_language_census(raw, dialect, "unavailable", "unknown");
@@ -2283,7 +2282,7 @@ mod tests {
         );
         assert_eq!(tsql.maximum_nesting_band, "2-4");
         // Deep block-IF nesting must reach the deep bands on every dialect
-        // that spells blocks that way - the defect measured these as flat.
+        // that spells blocks that way.
         let mut body = String::from("x := 1;");
         for _ in 0..24 {
             body = format!("IF a THEN {body} END IF;");
@@ -2303,11 +2302,9 @@ mod tests {
         // Inside the selection but not in the inventory: not visible.
         item.dependencies
             .push(table_identity("postgresql", "private_app", "missing"));
-        // Selected, but the hidden target has no emitted table or artifact,
-        // so its schema is absent from schema_ids. Classifying against that
-        // map instead of the selection branded an in-scope hidden target as
-        // outside the operator's own scope; this dependency pins the
-        // distinction.
+        // Selected, but the hidden target has no emitted table or artifact, so
+        // its schema is absent from schema_ids. The selection still identifies
+        // it as in scope.
         item.dependencies
             .push(table_identity("postgresql", "views_only", "missing"));
         // Classified by the engine at the catalog row; must merge, not vanish.
@@ -2335,8 +2332,7 @@ mod tests {
                 ("target-not-visible".to_string(), 2),
             ])
         );
-        // A narrow scope and an invisible estate are different findings; the
-        // old single-token collapse reported both as target-not-visible.
+        // A narrow scope and an invisible estate are different findings.
         assert_eq!(artifact.unresolved_dependency_count, 0);
     }
 
@@ -2368,7 +2364,7 @@ mod tests {
                 evidence: "catalog-confirmed",
                 count_band: "1",
             },
-            // Providers may combine overlapping bounded catalog reads. The
+            // Engine readers may combine overlapping bounded catalog reads. The
             // serializer emits one canonical fact rather than two copies.
             RawArtifactRequirement {
                 token: "postgresql.function.security-definer",
@@ -2689,7 +2685,7 @@ mod tests {
     }
 
     #[test]
-    fn lexical_v2_detects_the_locked_cross_engine_semantics() {
+    fn lexical_v2_detects_cross_engine_semantics() {
         let raw = RawLanguageAnalysis {
             definition: Some(Zeroizing::new(
                 r#"
@@ -2734,7 +2730,7 @@ mod tests {
     }
 
     #[test]
-    fn shared_analyzer_refuses_wrapped_plsql_even_if_a_provider_passes_it() {
+    fn shared_analyzer_refuses_wrapped_plsql_from_an_engine_reader() {
         let raw = RawLanguageAnalysis {
             definition: Some(Zeroizing::new(
                 "CREATE OR REPLACE PACKAGE BODY customer_package WRAPPED a000000 1f abcd".into(),
@@ -2750,15 +2746,15 @@ mod tests {
         assert!(analysis.features.is_empty());
         assert!(analysis.definition_size_band.is_empty());
 
-        let provider_detected = analyze_language(&RawLanguageAnalysis {
+        let reader_detected = analyze_language(&RawLanguageAnalysis {
             definition: None,
             definition_span: RawDefinitionSpan::Unknown,
             dialect: "plsql".into(),
             grammar_profile: "oracle-19".into(),
             ..RawLanguageAnalysis::default()
         });
-        assert_eq!(provider_detected.status, "unavailable");
-        assert_eq!(provider_detected.analysis_span, "unknown");
+        assert_eq!(reader_detected.status, "unavailable");
+        assert_eq!(reader_detected.analysis_span, "unknown");
     }
 
     #[test]

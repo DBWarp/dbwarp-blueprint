@@ -48,9 +48,7 @@ Domyślne źródła zaufania zależą od silnika:
 
 - PostgreSQL i MySQL używają korzeni Mozilla wkompilowanych w plik binarny, gdy
   pominięto `--tls-ca`. Dostarczony pakiet PEM zastępuje te korzenie.
-- SQL Server używa magazynu zaufania systemu operacyjnego, gdy pominięto
-  `--tls-ca`. Dostarczony plik `.pem` lub `.crt` musi zawierać dokładnie jeden
-  certyfikat CA i zastępuje korzenie systemu operacyjnego.
+- SQL Server korzysta z repozytorium zaufanych certyfikatów systemu operacyjnego, gdy `--tls-ca` zostanie pominięty. Dostarczony `.pem` lub `.crt` PEM zestaw, lub pojedynczy `.der` certyfikat, zastępuje domyślne certyfikaty systemu operacyjnego. Początkowy UTF-8 znacznik kolejności bajtów jest ignorowany w plikach PEM.
 
 Sterownik SQL Server sprawdza nazwę hosta połączenia zarówno w trybie
 `verify-ca`, jak i `verify-full`; w tym silniku `verify-ca` celowo nie jest

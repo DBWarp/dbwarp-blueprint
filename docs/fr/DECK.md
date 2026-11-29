@@ -53,10 +53,11 @@ reproductibles.
   `src/deck.rs` et ses modules `deck_*`. Le fichier `.pptx` est une archive ZIP
   composée de parties XML que vous pouvez examiner avec `unzip`. Il n'utilise
   ni automatisation PowerPoint, ni service de rendu, ni dépendance
-  supplémentaire. Les images du logo DBWarp et les polices DM Sans statiques
-  sont intégrées dans le binaire Rust et écrites sous forme de parties OOXML
-  media/font ; la génération ne lit pas de chemin d'accès à un module
-  d'exécution.
+  supplémentaire.
+  Les images de logo DBWarp Blueprint et DBWarp, ainsi que les polices
+  statiques DM Sans, sont intégrées dans le fichier binaire Rust et écrites en
+  tant que parties OOXML de médias/polices ; la génération ne lit pas de
+  chemin d'accès à un fichier de ressources au moment de l'exécution.
 - **Aucun identifiant réel, aucune donnée de ligne.** Les tables, colonnes et index apparaissent avec les mêmes identifiants anonymes que dans le fichier Blueprint (`table-001`, `col-1`, `idx-1`, `schema-A`). Les mesures sources conservent leur précision documentée ; toute projection est calculée uniquement à partir des champs déjà présents dans le Blueprint. La présentation ne contient rien de spécifique à votre base de données au-delà de cette entrée.
 - **Reproductible à partir d'une entrée figée.** Un même Blueprint vérifié produit un fichier `.pptx` identique octet pour octet pour la même langue, la même étiquette de confidentialité et le même horodatage figé (ordre des parties et horodatages fixes). Cela ne rend pas deux captures en direct identiques : elles exigent aussi le même fichier protégé `--anonymization-key-file`, le même état de la source et les mêmes options de capture.
 
@@ -64,7 +65,8 @@ reproductibles.
 
 La présentation s'adapte à la taille du schéma :
 
-- **Titre** : logo et slogan DBWarp, moteur, version, nature de la source, nombre de tables et horodatage de génération.
+- **Titre** : logo et slogan DBWarp Blueprint, moteur, version, type de
+  source, nombre de tables, horodatage de génération et le logo DBWarp.
 - **Synthèse exécutive** : signaux destinés au management sur l'ampleur de la migration, la concentration des données, la complexité relationnelle et les éléments de preuve à examiner.
 - **Vue d'ensemble** : totaux des tables, lignes, tailles de données et tailles d'index, ainsi que nombres de colonnes, d'index, de clés étrangères et de schémas.
 - **Petits schémas** (quelques tables) : un panneau dimensionné par table (lignes, octets, types de colonnes, index) et un diagramme des clés étrangères.
@@ -86,4 +88,4 @@ unzip -l blueprint.pptx           # list parts
 unzip -p blueprint.pptx ppt/slides/slide1.xml   # read a slide as plain XML
 ```
 
-Ouvrez-le dans PowerPoint, LibreOffice Impress ou Google Slides. Le module de création de présentations est [`src/deck.rs`](../../src/deck.rs) et est intégré au binaire Rust. Il n'existe pas d'outil distinct de création de présentations à installer ou à auditer.
+Ouvrez-le dans PowerPoint, LibreOffice Impress ou Google Slides. Le module de création de présentations est [`src/deck.rs`](../../src/deck.rs) et ses modules `deck_*`, intégrés au binaire Rust. Il n'existe pas d'outil de création de présentations distinct à installer ou à auditer.

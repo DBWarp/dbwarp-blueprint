@@ -7,11 +7,11 @@ Use the code when searching docs or opening an issue. See [Operator Message Code
 
 ## Source Build Exits With Status 2 or 3
 
-`build.sh` exits with status 2 when the installed `rustc` does not match the
-version pinned in `rust-toolchain.toml` and network access has not been
-explicitly approved. Install that exact Rust version, or, after reviewing the
-download boundary, allow the script to fetch its pinned, checksum-verified
-bootstrap:
+`build.sh` exits with status 2 when no installed `rustc` meets the minimum
+`rust-version` in `Cargo.toml` and network access has not been explicitly
+approved. Install that Rust version or newer, or, after reviewing the download
+boundary, allow the script to install the release compiler through its
+checksum-verified bootstrap:
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -47,7 +47,7 @@ usually absent, so pass `--lang` or set `DBWARP_BLUEPRINT_LANG`.
 ## Banner Width or Colours Look Wrong
 
 The banner width comes from `COLUMNS` when it is set, otherwise from the
-console on Linux and macOS, otherwise 80 columns. Colour capability comes from
+console on Linux, macOS and Windows, otherwise 80 columns. Colour capability comes from
 `NO_COLOR`, `TERM`, and `COLORTERM`; when `TERM` is absent, which is normal on
 Windows, 16-colour output is used. Override with `--color always` or
 `--color never`, or set `COLUMNS` explicitly.
@@ -95,8 +95,9 @@ If the certificate hostname does not match, fix the DNS name or certificate. `--
 ## SQL Server TLS Trust Roots
 
 For SQL Server, certificate-verifying modes use the operating-system trust
-store when `--tls-ca` is omitted. A supplied `.pem` or `.crt` file must contain
-exactly one CA certificate and replaces those roots. The driver checks the
+store when `--tls-ca` is omitted. A supplied `.pem` or `.crt` file may contain
+one or more PEM CA certificates; one `.der` certificate is also accepted. The
+supplied file replaces those roots. The driver checks the
 connection hostname in both `verify-ca` and `verify-full`.
 
 ## Consent Required

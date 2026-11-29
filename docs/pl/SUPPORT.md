@@ -32,7 +32,7 @@ załącznik przed jego udostępnieniem.
 
 ## Obsługiwane konfiguracje
 
-[STATUS.md](../../STATUS.md) opisuje możliwości oraz obsługiwane wersje baz danych. [BUILD.md](BUILD.md) opisuje wymagania dotyczące kompilacji, specyficzne dla platformy i uwierzytelniania. Wersja języka Rust jest zablokowana do konkretnej wersji w `rust-toolchain.toml`; inne środowiska programistyczne niekoniecznie zostały przetestowane.
+[STATUS.md](../../STATUS.md) opisuje możliwości oraz obsługiwane wersje baz danych. [BUILD.md](BUILD.md) opisuje wymagania dotyczące kompilacji, specyficzne dla platformy i uwierzytelniania. Kompilacje źródłowe akceptują zainstalowany kompilator Rust w wersji co najmniej takiej, jaką określa `rust-version` w `Cargo.toml`. Kompilacje wydawnicze używają kompilatora w dokładnej wersji wskazanej w `release-toolchain.toml` i zapisują tę informację w `PROVENANCE.json`.
 
 Wytyczne dotyczące uprawnień dla usług zarządzanych nie oznaczają, że każda usługa lub konfiguracja została przetestowana. Należy użyć odpowiednich [wymagań dotyczących uprawnień](../../sql/grants/DATABASE_PERMISSIONS.md) i przetestować konkretną konfigurację przed użyciem w środowisku produkcyjnym.
 

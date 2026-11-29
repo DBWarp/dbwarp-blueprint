@@ -24,9 +24,14 @@ English documentation is authoritative. The translated documents under
 
 ## Helping someone run the tool
 
-- Build with `./build.sh`. It uses the pinned toolchain and locked
-  dependencies and refuses to download anything unless `ALLOW_NETWORK=1` is
-  set. Ask before setting it. The binary is `target/release/dbwarp-blueprint`.
+- Build with `./build.sh`. It uses any installed `rustc` at or above the
+  `rust-version` in `Cargo.toml` and the dependency versions locked in
+  `Cargo.lock`; Cargo downloads crates as needed unless the tree is a vendored
+  source bundle. Release binaries use the compiler named in
+  `release-toolchain.toml`. If no suitable compiler is installed, `build.sh`
+  downloads and installs the release compiler under `./build/` only when
+  `ALLOW_NETWORK=1` is set. Ask before setting it. The binary is
+  `target/release/dbwarp-blueprint`.
 - Start with `--dry-run`. It validates the arguments and prints the plan
   without connecting.
 - Use a dedicated least-privilege account created by the DBA from the matching
@@ -46,7 +51,7 @@ English documentation is authoritative. The translated documents under
 
 ## Changing the code
 
-- Keep `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `build.sh` and
+- Keep `Cargo.toml`, `Cargo.lock`, `release-toolchain.toml`, `build.sh` and
   `BUILD.md` consistent. Do not change a dependency version without also
   updating the lock file and `THIRD_PARTY_NOTICES.md`.
 - Option names, accepted values, DBP codes, audit keys and TOML field names

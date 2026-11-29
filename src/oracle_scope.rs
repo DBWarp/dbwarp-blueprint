@@ -131,6 +131,17 @@ pub enum OracleOwnerResolutionFailure {
     AllVisibleNotAcknowledged,
 }
 
+impl OracleOwnerResolutionFailure {
+    pub(crate) fn token(self) -> &'static str {
+        match self {
+            Self::InvalidOwner => "invalid-owner",
+            Self::EmptyVisibleSet => "empty-visible-owner-set",
+            Self::MissingRequestedOwner => "missing-requested-owner",
+            Self::AllVisibleNotAcknowledged => "all-visible-not-acknowledged",
+        }
+    }
+}
+
 /// Resolve Oracle-native owner spellings returned by the database.
 ///
 /// The caller must supply the exact `SESSION_USER` and visible owner values

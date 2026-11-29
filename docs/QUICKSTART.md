@@ -95,8 +95,8 @@ For multiple sources, dry-run the batch manifest instead:
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -187,8 +187,7 @@ During the live run:
   --measure-compression --yes \
   --out blueprint.toml \
   --deck blueprint.pptx \
-  --audit-log blueprint.audit.txt \
-  --yes
+  --audit-log blueprint.audit.txt
 ```
 
 Or after review, with no database connection:
@@ -233,9 +232,9 @@ than sharing the working directory:
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
-less customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
+less blueprint-bundle.packed.toml
 ```
 
 Bundle metadata retains the source ids, tags, and dataset-group ids chosen in

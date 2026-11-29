@@ -577,10 +577,13 @@ mod tests {
         let parts = zip_parts(&build_pptx(&sample()));
         assert!(parts.contains_key("[Content_Types].xml"));
         assert!(parts.contains_key("_rels/.rels"));
-        assert!(parts.contains_key("ppt/media/dbwarp-logo-dark.png"));
-        assert!(parts.contains_key("ppt/media/dbwarp-logo-light.png"));
+        assert!(parts.contains_key("ppt/media/dbwarp-blueprint-lockup-dark.png"));
+        assert!(!parts.contains_key("ppt/media/dbwarp-logo-dark.png"));
+        assert!(!parts.contains_key("ppt/media/dbwarp-logo-light.png"));
+        assert!(parts.contains_key("ppt/media/dbwarp-blueprint-lockup-footer-dark.png"));
+        assert!(parts.contains_key("ppt/media/dbwarp-blueprint-lockup-footer-light.png"));
         assert!(parts.contains_key("ppt/media/dbwarp-logo-dark-small.png"));
-        assert!(parts.contains_key("ppt/media/dbwarp-logo-light-small.png"));
+        assert!(!parts.contains_key("ppt/media/dbwarp-logo-light-small.png"));
 
         let content_types = String::from_utf8(parts["[Content_Types].xml"].clone()).unwrap();
         for part_name in attr_values(&content_types, "PartName") {
@@ -716,12 +719,15 @@ mod tests {
     }
 
     #[test]
-    fn trust_slide_avoids_em_dash() {
+    fn trust_slide_and_document_title_use_public_wording() {
         let parts = zip_parts(&build_pptx(&sample()));
         let slide = String::from_utf8(parts["ppt/slides/slide6.xml"].clone()).unwrap();
+        let properties = String::from_utf8(parts["docProps/core.xml"].clone()).unwrap();
         assert!(slide.contains("<a:t>Verifiable by construction</a:t>"));
-        assert!(slide.contains("No telemetry, license check, or upload path;"));
+        assert!(slide.contains("No telemetry, licence check, or upload path;"));
         assert!(!slide.contains("upload path: the audit records"));
+        assert!(properties.contains("<dc:title>DBWarp Blueprint: "));
+        assert!(!properties.contains("dbwarp \u{2014}"));
     }
 
     #[test]
@@ -749,10 +755,60 @@ mod tests {
         assert!(
             slide.contains(&format!(
                 "<a:srgbClr val=\"{}\"/></a:solidFill><a:latin typeface=\"{}\"/></a:rPr><a:t>Local Speeds</a:t>",
-                CYAN, HEAD
+                SKY, HEAD
             )),
-            "Local Speeds should be brand teal on the dark title slide"
+            "Local Speeds should be Blueprint Sky on the dark title slide"
         );
+    }
+
+    #[test]
+    fn title_slide_has_the_blueprint_lockup_sky_and_the_dbwarp_logo_bottom_right() {
+        let parts = zip_parts(&build_pptx(&sample()));
+        let title = String::from_utf8(parts["ppt/slides/slide1.xml"].clone()).unwrap();
+        let title_rels =
+            String::from_utf8(parts["ppt/slides/_rels/slide1.xml.rels"].clone()).unwrap();
+        let frame = |name: &str| -> Vec<i64> {
+            let at = title.find(&format!("name=\"{name}\"")).expect(name);
+            ["x", "y", "cx", "cy"]
+                .iter()
+                .map(|attr| attr_values(&title[at..], attr)[0].parse().unwrap())
+                .collect()
+        };
+
+        // The lockup PNG's ink spans rows 46 to 306 of 352; 0.75in keeps it legible.
+        let lockup = frame("DBWarp Blueprint logo");
+        let ink_h = lockup[3] as f64 * (306.0 - 46.0) / 352.0;
+        assert!(
+            (ink_h - emu(0.75) as f64).abs() < emu(0.005) as f64,
+            "{lockup:?}"
+        );
+        let lockup_aspect = lockup[2] as f64 / lockup[3] as f64;
+        assert!((lockup_aspect - 1337.0 / 352.0).abs() < 0.001);
+        assert!(title_rels.contains(&format!(
+            "Id=\"{}\" Type=\"{}\" Target=\"../media/dbwarp-blueprint-lockup-dark.png\"",
+            BLUEPRINT_LOCKUP_DARK_REL,
+            format!("{}/image", R)
+        )));
+
+        // The DBWarp logo sits on the footer line, its right edge on the footer's right margin.
+        let company = frame("DBWarp logo");
+        let right_margin = SLIDE_W - emu(FOOTER_X);
+        let footer_mid = emu(FOOTER_LOGO_Y) + emu(FOOTER_LOGO_H) / 2;
+        assert!((company[0] + company[2] - right_margin).abs() <= 2);
+        assert!((company[1] + company[3] / 2 - footer_mid).abs() <= 2);
+        assert!(company[2] > emu(FOOTER_LOGO_W));
+        let company_aspect = company[2] as f64 / company[3] as f64;
+        assert!((company_aspect - FOOTER_LOGO_W / FOOTER_LOGO_H).abs() < 0.001);
+
+        // Sky on the title slide only; the company teal everywhere else.
+        assert!(title.contains(&format!("<a:srgbClr val=\"{SKY}\"/>")));
+        assert!(!title.contains(&format!("<a:srgbClr val=\"{CYAN}\"/>")));
+        for (name, part) in &parts {
+            if name.starts_with("ppt/slides/slide") && name != "ppt/slides/slide1.xml" {
+                let xml = String::from_utf8(part.clone()).unwrap();
+                assert!(!xml.contains(SKY), "{name} uses Blueprint Sky");
+            }
+        }
     }
 
     #[test]
@@ -898,10 +954,10 @@ mod tests {
 
         assert!(dark_slide.contains(&format!(
             "<a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/>",
-            emu(FOOTER_X),
-            emu(FOOTER_LOGO_Y),
-            emu(FOOTER_LOGO_W),
-            emu(FOOTER_LOGO_H)
+            emu(FOOTER_LOCKUP_X),
+            emu(FOOTER_LOCKUP_Y),
+            emu(FOOTER_LOCKUP_W),
+            emu(FOOTER_LOCKUP_H)
         )));
         assert!(dark_slide.contains(&format!(
             "<a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"0\"/>",
@@ -917,22 +973,29 @@ mod tests {
             "<a:srgbClr val=\"{}\"/></a:solidFill><a:prstDash val=\"solid\"/>",
             LINE
         )));
-        assert!(title_slide.contains("DBWarp logo for dark surfaces"));
-        assert!(!title_slide.contains("DBWarp small logo"));
-        assert!(dark_slide.contains("DBWarp small logo for dark surfaces"));
-        assert!(!dark_slide.contains("DBWarp logo for dark surfaces"));
-        assert!(dark_slide.contains(&format!("r:embed=\"{}\"", LOGO_DARK_SMALL_REL)));
+        assert!(title_slide.contains("DBWarp Blueprint logo"));
+        assert!(title_slide.contains(&format!("r:embed=\"{}\"", BLUEPRINT_LOCKUP_DARK_REL)));
+        assert!(!title_slide.contains("DBWarp logo for dark surfaces"));
+        assert!(!title_slide.contains("DBWarp small logo for light surfaces"));
+        assert!(!title_slide.contains(&format!("r:embed=\"{}\"", BLUEPRINT_FOOTER_DARK_REL)));
+        assert!(!title_slide.contains(&format!("r:embed=\"{}\"", BLUEPRINT_FOOTER_LIGHT_REL)));
+        assert!(title_slide.contains("DBWarp logo"));
+        assert!(dark_slide.contains("name=\"DBWarp Blueprint logo\""));
+        assert!(!dark_slide.contains(&format!("r:embed=\"{}\"", BLUEPRINT_FOOTER_LIGHT_REL)));
+        assert!(!dark_slide.contains("DBWarp small logo"));
+        assert!(dark_slide.contains(&format!("r:embed=\"{}\"", BLUEPRINT_FOOTER_DARK_REL)));
         assert!(dark_rels.contains(&format!(
-            "Id=\"{}\" Type=\"{}\" Target=\"../media/dbwarp-logo-dark-small.png\"",
-            LOGO_DARK_SMALL_REL,
+            "Id=\"{}\" Type=\"{}\" Target=\"../media/dbwarp-blueprint-lockup-footer-dark.png\"",
+            BLUEPRINT_FOOTER_DARK_REL,
             format!("{}/image", R)
         )));
-        assert!(light_slide.contains("DBWarp small logo for light surfaces"));
-        assert!(!light_slide.contains("DBWarp logo for light surfaces"));
-        assert!(light_slide.contains(&format!("r:embed=\"{}\"", LOGO_LIGHT_SMALL_REL)));
+        assert!(light_slide.contains("name=\"DBWarp Blueprint logo\""));
+        assert!(!light_slide.contains(&format!("r:embed=\"{}\"", BLUEPRINT_FOOTER_DARK_REL)));
+        assert!(!light_slide.contains("DBWarp small logo"));
+        assert!(light_slide.contains(&format!("r:embed=\"{}\"", BLUEPRINT_FOOTER_LIGHT_REL)));
         assert!(light_rels.contains(&format!(
-            "Id=\"{}\" Type=\"{}\" Target=\"../media/dbwarp-logo-light-small.png\"",
-            LOGO_LIGHT_SMALL_REL,
+            "Id=\"{}\" Type=\"{}\" Target=\"../media/dbwarp-blueprint-lockup-footer-light.png\"",
+            BLUEPRINT_FOOTER_LIGHT_REL,
             format!("{}/image", R)
         )));
         assert!(dark_slide.contains(&format!(
@@ -986,10 +1049,49 @@ mod tests {
     }
 
     #[test]
+    fn footer_lockup_uses_the_approved_size_and_reference_zone() {
+        // The pixel rows and columns in deck.rs belong to these canvases.
+        let png_size = |png: &[u8]| -> (u32, u32) {
+            assert_eq!(&png[1..4], b"PNG");
+            let word = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
+            (word(16), word(20))
+        };
+        assert_eq!(png_size(BLUEPRINT_FOOTER_DARK_PNG), (1128, 156));
+        assert_eq!(png_size(BLUEPRINT_FOOTER_LIGHT_PNG), (1128, 156));
+        assert_eq!(png_size(LOGO_DARK_SMALL_PNG), (804, 192));
+        assert!(
+            (FOOTER_LOGO_W / FOOTER_LOGO_H - 804.0 / 192.0).abs() < 0.02,
+            "the footer logo frame closely follows the small logo's shape"
+        );
+        assert!((FOOTER_LOCKUP_W / FOOTER_LOCKUP_H - 1128.0 / 156.0).abs() < 1e-9);
+
+        // Cap height and cap centre equal the small logo's: rows 50 to 147 of 192 in its frame.
+        let small_cap_h = (147.0 - 50.0) / 192.0 * FOOTER_LOGO_H;
+        let lockup_cap_h = (116.0 - 40.0) / 156.0 * FOOTER_LOCKUP_H;
+        assert!((lockup_cap_h - small_cap_h).abs() < 1e-9);
+        let small_cap_mid = FOOTER_LOGO_Y + (50.0 + 147.0) / 2.0 / 192.0 * FOOTER_LOGO_H;
+        let lockup_cap_mid = FOOTER_LOCKUP_Y + (40.0 + 116.0) / 2.0 / 156.0 * FOOTER_LOCKUP_H;
+        assert!((lockup_cap_mid - small_cap_mid).abs() < 1e-9);
+
+        // The ink starts at the small logo's ink column: column 20 of 804, column 18 of 1128.
+        let small_ink_l = FOOTER_X + 20.0 * FOOTER_SMALL_LOGO_PX;
+        let lockup_ink_l = FOOTER_LOCKUP_X + 18.0 / 1128.0 * FOOTER_LOCKUP_W;
+        assert!((lockup_ink_l - small_ink_l).abs() < 1e-9);
+
+        // The classification starts after the lockup's ink and still ends clear of the page number.
+        assert!(FOOTER_LOGO_INK_R > FOOTER_LOCKUP_X + FOOTER_LOCKUP_W * 0.9);
+        assert!(FOOTER_NOTE_X > FOOTER_LOGO_INK_R);
+        assert!((FOOTER_NOTE_X + FOOTER_NOTE_W - 5.971).abs() < 1e-9);
+        assert!(FOOTER_NOTE_X + FOOTER_NOTE_W < FOOTER_PAGE_X);
+        assert!(FOOTER_NOTE_W > 3.0, "room for a classification label");
+    }
+
+    #[test]
     fn footer_confidentiality_is_optional_and_uses_the_reference_zone() {
+        let longest_label = "W".repeat(48);
         let parts = zip_parts(&build_pptx_with_confidentiality(
             &sample(),
-            Some("Confidential"),
+            Some(&longest_label),
         ));
         let title_slide = String::from_utf8(parts["ppt/slides/slide1.xml"].clone()).unwrap();
         let dark_slide = String::from_utf8(parts["ppt/slides/slide2.xml"].clone()).unwrap();
@@ -1006,23 +1108,41 @@ mod tests {
             emu(FOOTER_NOTE_X),
             emu(FOOTER_TEXT_Y),
             emu(FOOTER_NOTE_W),
-            emu(FOOTER_TEXT_H)
+            emu(FOOTER_LONG_LABEL_H)
         );
 
-        assert!(!title_slide.contains("<a:t>Confidential</a:t>"));
+        assert!(!title_slide.contains(&format!("<a:t>{longest_label}</a:t>")));
         for slide in [&dark_slide, &light_slide] {
             assert!(slide.contains(&dot_geometry));
             assert!(slide.contains(&note_geometry));
             assert!(slide.contains("<a:t>·</a:t>"));
-            assert!(slide.contains("<a:t>Confidential</a:t>"));
+            assert!(slide.contains(&format!("<a:t>{longest_label}</a:t>")));
+            assert!(!slide.contains("<a:normAutofit/>"));
         }
         assert!(dark_slide.contains(&format!(
-            "<a:srgbClr val=\"{}\"/></a:solidFill><a:latin typeface=\"{}\"/></a:rPr><a:t>Confidential</a:t>",
-            FOOT_DK, BODY_F
+            "sz=\"1000\" b=\"0\" i=\"0\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill><a:latin typeface=\"{}\"/></a:rPr><a:t>{}</a:t>",
+            FOOT_DK, BODY_F, longest_label
         )));
         assert!(light_slide.contains(&format!(
-            "<a:srgbClr val=\"{}\"/></a:solidFill><a:latin typeface=\"{}\"/></a:rPr><a:t>Confidential</a:t>",
-            MUTED, BODY_F
+            "sz=\"1000\" b=\"0\" i=\"0\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill><a:latin typeface=\"{}\"/></a:rPr><a:t>{}</a:t>",
+            MUTED, BODY_F, longest_label
+        )));
+
+        let short_parts = zip_parts(&build_pptx_with_confidentiality(
+            &sample(),
+            Some("Confidential"),
+        ));
+        let short_slide = String::from_utf8(short_parts["ppt/slides/slide2.xml"].clone()).unwrap();
+        assert!(short_slide.contains(&format!(
+            "<a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/>",
+            emu(FOOTER_NOTE_X),
+            emu(FOOTER_TEXT_Y),
+            emu(FOOTER_NOTE_W),
+            emu(FOOTER_TEXT_H)
+        )));
+        assert!(short_slide.contains(&format!(
+            "sz=\"1100\" b=\"0\" i=\"0\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill><a:latin typeface=\"{}\"/></a:rPr><a:t>Confidential</a:t>",
+            FOOT_DK, BODY_F
         )));
     }
 
@@ -1257,7 +1377,7 @@ mod tests {
 
         assert!(slide5.contains(&light_bg));
         assert!(!slide5.contains(&dark_bg));
-        assert!(slide5.contains("DBWarp small logo for light surfaces"));
+        assert!(slide5.contains(&format!("r:embed=\"{}\"", BLUEPRINT_FOOTER_LIGHT_REL)));
         assert!(slide5.contains(&geom(CONTENT_X, 3.1, 4.3, 1.95)));
         assert!(slide5.contains(&geom(CONTENT_R - 4.3, 3.1, 4.3, 1.95)));
         assert!(slide5.contains(&format!(
@@ -1290,7 +1410,8 @@ mod tests {
             "<a:t>{}</a:t>",
             tr("deck.foreign_key_relationships")
         )));
-        assert!(relationship_slide.contains("DBWarp small logo for light surfaces"));
+        let light_footer = format!("r:embed=\"{}\"", BLUEPRINT_FOOTER_LIGHT_REL);
+        assert!(relationship_slide.contains(&light_footer));
         assert!(slide2.contains(&format!(
             "sz=\"1100\" b=\"0\" i=\"0\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill><a:latin typeface=\"{}\"/></a:rPr><a:t>2</a:t>",
             ICE, BODY_F

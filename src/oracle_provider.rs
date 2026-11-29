@@ -1,6 +1,6 @@
 //! Fail-closed capability negotiation shared by Oracle connection providers.
 //!
-//! Oracle access can be supplied by a customer-installed OCI library, a local
+//! Oracle access can be supplied by a site-installed OCI library, a local
 //! command client, or a checksummed offline capture. Each adapter has different
 //! typing, cancellation, transport, and local-file properties. This module
 //! keeps those differences outside the catalog mapper: an adapter declares its
@@ -607,6 +607,30 @@ pub enum OracleAdmissionFailure {
     UnconfirmedCancellation,
     InconsistentOfflineMode,
     InconsistentTransportTrust,
+}
+
+impl OracleAdmissionFailure {
+    pub(crate) fn token(self) -> &'static str {
+        match self {
+            Self::ContractVersion => "contract-version-mismatch",
+            Self::ProviderMismatch => "provider-mismatch",
+            Self::InvalidDeclaration => "invalid-declaration",
+            Self::InvalidEvidence => "invalid-evidence",
+            Self::CapabilityUnproven => "capability-unproven",
+            Self::EvidenceExceedsDeclaration => "evidence-exceeds-declaration",
+            Self::UnsupportedTier => "unsupported-tier",
+            Self::UnsupportedArtifactDetail => "unsupported-artifact-detail",
+            Self::UnsupportedEndpointMode => "unsupported-endpoint-mode",
+            Self::UnsupportedTransport => "unsupported-transport",
+            Self::UnsupportedAuthentication => "unsupported-authentication",
+            Self::UnsupportedTrustSource => "unsupported-trust-source",
+            Self::UnsupportedConnectionProfile => "unsupported-connection-profile",
+            Self::UnauthorizedLocalInput => "unauthorized-local-input",
+            Self::UnconfirmedCancellation => "unconfirmed-cancellation",
+            Self::InconsistentOfflineMode => "inconsistent-offline-mode",
+            Self::InconsistentTransportTrust => "inconsistent-transport-trust",
+        }
+    }
 }
 
 pub fn negotiate_oracle_capabilities(

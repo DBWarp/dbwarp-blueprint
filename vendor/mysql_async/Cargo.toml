@@ -101,10 +101,6 @@ version = "0.23"
 features = []
 optional = true
 
-[dependencies.rustls-pemfile]
-version = "2.1.0"
-optional = true
-
 [dependencies.serde]
 version = "1"
 
@@ -220,7 +216,6 @@ rustls-tls = [
     "tokio-rustls",
     "webpki",
     "webpki-roots",
-    "rustls-pemfile",
 ]
 time = ["mysql_common/time"]
 tracing = ["dep:tracing"]

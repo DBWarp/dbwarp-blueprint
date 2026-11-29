@@ -60,14 +60,7 @@ Durante la ejecución, la aplicación solo lee directamente las entradas selecci
 
 La aplicación no tiene una alternativa explícita que lea `~/.pgpass`, `~/.my.cnf`, archivos de credenciales de nube, claves SSH, el historial del shell ni variables de entorno predeterminadas de contraseñas de bases de datos. Las bibliotecas de base de datos, TLS, DNS e identidad de la plataforma aún pueden consultar su propia configuración del sistema y cachés de credenciales; use un rastreo del sistema operativo cuando la política requiera un inventario completo del proceso y sus bibliotecas.
 
-Para PostgreSQL y MySQL, un paquete PEM proporcionado mediante `--tls-ca`
-sustituye los certificados raíz de Mozilla integrados. SQL Server utiliza el
-almacén de confianza del sistema operativo cuando se omite `--tls-ca`; un
-archivo `.pem` o `.crt` proporcionado debe contener exactamente un certificado
-de CA y sustituye esas raíces. SQL Server valida el nombre de host en ambos
-modos de verificación de certificados y rechaza `--tls-cert`/`--tls-key` con
-`DBP1015E`, ya que su controlador no implementa la autenticación mediante
-certificado de cliente.
+Para PostgreSQL y MySQL, un paquete PEM proporcionado mediante `--tls-ca` sustituye los certificados raíz de Mozilla integrados. SQL Server utiliza el almacén de confianza del sistema operativo cuando se omite `--tls-ca`; un paquete PEM `.pem` o `.crt` proporcionado, o un certificado `.der`, sustituye esas raíces. SQL Server valida el nombre de host en ambos modos de verificación de certificados y rechaza `--tls-cert`/`--tls-key` con `DBP1015E` porque su controlador no implementa la autenticación mediante certificado de cliente.
 
 ## Archivos escritos
 

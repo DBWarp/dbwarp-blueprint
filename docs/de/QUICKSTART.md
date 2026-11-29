@@ -97,8 +97,8 @@ Für mehrere Quellen sollten Sie stattdessen das Batch-Manifest im Testmodus aus
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -181,8 +181,7 @@ Während des Live-Laufs:
   --measure-compression --yes \
   --out blueprint.toml \
   --deck blueprint.pptx \
-  --audit-log blueprint.audit.txt \
-  --yes
+  --audit-log blueprint.audit.txt
 ```
 
 Oder nach der Prüfung, ohne Datenbankverbindung:
@@ -226,15 +225,16 @@ Für mehrere Quellen sollten Sie ein zusammengefasstes Bundle erstellen und prü
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
-less customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
+less blueprint-bundle.packed.toml
 ```
 
 Die Bundle-Metadaten enthalten die im Batch-Manifest gewählten Quell-IDs, Tags und Datensatzgruppen-IDs. Verwenden Sie anonyme Werte und prüfen Sie sie vor der Übertragung.
 
 Siehe [Batch-Sammlung und Blueprint-Pakete](BATCH_AND_BUNDLES.md), wenn Sie mehrere Datenbanken oder mehrere Parquet- oder Avro-Datensätze haben, oder wenn Sie nur ausgewählte Quellen oder Tabellen freigeben möchten.
 
+<a id="review-and-share"></a>
 ### Prüfen und teilen
 
 Teilen Sie standardmäßig nur die geprüfte `blueprint.toml` oder das gepackte Bundle. Eine Präsentation darf nur nach gesonderter Prüfung ihres Inhalts und ihrer Vertraulichkeitskennzeichnung sowie ausdrücklicher Freigabe gemäß Ihrer Organisationsrichtlinie beigefügt werden.

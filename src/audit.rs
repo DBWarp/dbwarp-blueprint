@@ -84,7 +84,7 @@ pub struct ConnectionAudit {
     pub auth: String,
     pub user_source: Option<String>,
     /// Exact database identities observed on the established session. These
-    /// belong only in the customer-local audit; they must never be copied into
+    /// belong only in the local audit; they must never be copied into
     /// Blueprint, deck, or anonymous artifact output.
     pub authenticated_principal: Option<String>,
     pub effective_server_principal: Option<String>,
@@ -216,10 +216,9 @@ impl AuditLog {
             build_source_dirty: option_env!("DBWARP_BLUEPRINT_BUILD_DIRTY")
                 .unwrap_or("unknown")
                 .to_string(),
-            build_toolchain: format!(
-                "{} (vendored)",
-                option_env!("DBWARP_BLUEPRINT_TOOLCHAIN").unwrap_or("rustc-unspecified")
-            ),
+            build_toolchain: option_env!("DBWARP_BLUEPRINT_TOOLCHAIN")
+                .unwrap_or("rustc-unspecified")
+                .to_string(),
             mode: mode.to_string(),
             started_at_unix_ms,
             ..Self::default()
@@ -536,7 +535,7 @@ impl AuditLog {
         // on dry-run even though no credential had been read.
         if self.connection.credential_actually_read {
             self.trust_assertions.push(
-                "credential entered through the Secret wrapper and its buffer is zeroized on drop; \
+                "credential entered through a protected input buffer that is zeroized on drop; \
                  driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md"
                     .to_string(),
             );
@@ -1170,7 +1169,7 @@ mod tests {
         a.finalize(2_000);
         let s = a.render();
         assert!(
-            !s.contains("credential entered through the Secret wrapper"),
+            !s.contains("credential entered through a protected input buffer"),
             "dry-run audit must not assert a credential was read; got:\n{s}"
         );
     }
@@ -1189,7 +1188,7 @@ mod tests {
         a.finalize(2_000);
         let s = a.render();
         assert!(
-            s.contains("credential entered through the Secret wrapper"),
+            s.contains("credential entered through a protected input buffer"),
             "real run audit must assert credential handling; got:\n{s}"
         );
     }

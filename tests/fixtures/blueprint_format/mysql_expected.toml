@@ -105,7 +105,7 @@ size_accounting = "unknown"
 size_visibility = "unknown"
 
 [tables.table-001.cols.col-1]
-len_avg = 10
+len_avg = 0
 len_p95 = 0
 nullable = false
 numeric_model = "unknown"
@@ -113,7 +113,7 @@ ordinal = 1
 type = "integer"
 
 [tables.table-001.cols.col-2]
-len_avg = 30
+len_avg = 0
 len_p95 = 0
 nullable = false
 numeric_model = "not-applicable"
@@ -121,7 +121,7 @@ ordinal = 2
 type = "text"
 
 [tables.table-001.cols.col-3]
-len_avg = 10
+len_avg = 0
 len_p95 = 0
 nullable = false
 numeric_model = "not-applicable"
@@ -164,7 +164,7 @@ size_accounting = "unknown"
 size_visibility = "unknown"
 
 [tables.table-002.cols.col-1]
-len_avg = 10
+len_avg = 0
 len_p95 = 0
 nullable = false
 numeric_model = "unknown"
@@ -172,7 +172,7 @@ ordinal = 1
 type = "integer"
 
 [tables.table-002.cols.col-2]
-len_avg = 10
+len_avg = 0
 len_p95 = 0
 nullable = false
 numeric_model = "unknown"
@@ -180,7 +180,7 @@ ordinal = 2
 type = "integer"
 
 [tables.table-002.cols.col-3]
-len_avg = 10
+len_avg = 0
 len_p95 = 0
 nullable = false
 numeric_model = "unknown"
@@ -188,7 +188,7 @@ ordinal = 3
 type = "integer"
 
 [tables.table-002.cols.col-4]
-len_avg = 10
+len_avg = 0
 len_p95 = 0
 nullable = false
 numeric_model = "not-applicable"

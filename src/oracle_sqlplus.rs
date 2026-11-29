@@ -88,6 +88,32 @@ pub enum OracleSqlplusStartFailure {
     MalformedStartup,
 }
 
+impl OracleSqlplusStartFailure {
+    pub(crate) fn token(&self) -> &'static str {
+        match self {
+            Self::ExecutablePathNotAbsolute => "executable-path-not-absolute",
+            Self::ExecutableUnavailable => "executable-unavailable",
+            Self::ExecutableTooLarge => "executable-too-large",
+            Self::ExecutableReadFailed => "executable-read-failed",
+            Self::ExecutableChangedDuringLaunch => "executable-changed-during-launch",
+            Self::NetworkSandboxUnavailable => "network-sandbox-unavailable",
+            Self::InvalidUsername => "invalid-username",
+            Self::InvalidConnectIdentifier => "invalid-connect-identifier",
+            Self::UnsupportedPassword => "unsupported-password",
+            Self::RandomnessUnavailable => "randomness-unavailable",
+            Self::ProcessLaunch => "process-launch-failed",
+            Self::ProcessPipeUnavailable => "process-pipe-unavailable",
+            Self::ProcessWrite => "process-write-failed",
+            Self::StartupTimedOut => "startup-timed-out",
+            Self::LoginRejected => "login-rejected",
+            Self::ClientExitedBeforeReady => "client-exited-before-ready",
+            Self::RootContainerUnsupported => "root-container-unsupported",
+            Self::StartupOutputLimitExceeded => "startup-output-limit-exceeded",
+            Self::MalformedStartup => "malformed-startup-output",
+        }
+    }
+}
+
 /// Sealed direct-service input. A caller is responsible for
 /// constructing the connect identifier from separately validated URI fields;
 /// arbitrary Oracle connect descriptors are intentionally not accepted here.
@@ -147,6 +173,17 @@ pub enum OracleSqlplusProbeFailure {
     MalformedEvidence,
 }
 
+impl OracleSqlplusProbeFailure {
+    pub(crate) fn token(&self) -> &'static str {
+        match self {
+            Self::Start(reason) => reason.token(),
+            Self::LimitUnavailable => "capture-limit-unavailable",
+            Self::Query(reason) => reason.token(),
+            Self::MalformedEvidence => "malformed-probe-evidence",
+        }
+    }
+}
+
 pub struct OracleSqlplusProbedSession {
     adapter: OracleSqlplusAdapter,
     declaration: OracleProviderDeclaration,
@@ -180,7 +217,7 @@ impl OracleSqlplusProbedSession {
     }
 
     /// Database identity observed through the admitted session. It is used
-    /// only in the customer-local audit and never copied into Blueprint.
+    /// only in the local audit and never copied into Blueprint.
     pub fn database_identity(&self) -> &str {
         &self.database_identity
     }
@@ -1555,8 +1592,8 @@ fn network_sandbox_is_private_and_empty(path: &Path) -> bool {
             return false;
         }
         // Every parent must be controlled by the effective user or root and
-        // must not be writable by group/other. Checking only the leaf allowed
-        // another user to replace an ancestor between validation and launch.
+        // must not be writable by group/other. Checking only the leaf would
+        // allow another user to replace an ancestor between validation and launch.
         let mut ancestor = path.parent();
         while let Some(directory) = ancestor {
             let Ok(metadata) = directory.metadata() else {

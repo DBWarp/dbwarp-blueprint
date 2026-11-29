@@ -192,25 +192,14 @@ impl SlideB {
         ));
     }
 
-    fn brand_logo(&mut self, x: f64, y: f64, h: f64, dark: bool) {
-        let small = h < LOGO_SMALL_MAX_H;
-        let (rel_id, name) = match (dark, small) {
-            (true, true) => (LOGO_DARK_SMALL_REL, "DBWarp small logo for dark surfaces"),
-            (false, true) => (LOGO_LIGHT_SMALL_REL, "DBWarp small logo for light surfaces"),
-            (true, false) => (LOGO_DARK_REL, "DBWarp logo for dark surfaces"),
-            (false, false) => (LOGO_LIGHT_REL, "DBWarp logo for light surfaces"),
-        };
-        self.image(x, y, h * LOGO_ASPECT, h, rel_id, name);
-    }
-
     fn footer(&mut self, page: u32, dark: bool, confidentiality: Option<&str>) {
         let text_col = if dark { ICE } else { MUTED };
         let note_col = if dark { FOOT_DK } else { MUTED };
         let url_col = if dark { CYAN_LT } else { CYANDK };
-        let (logo_rel, logo_name) = if dark {
-            (LOGO_DARK_SMALL_REL, "DBWarp small logo for dark surfaces")
+        let logo_rel = if dark {
+            BLUEPRINT_FOOTER_DARK_REL
         } else {
-            (LOGO_LIGHT_SMALL_REL, "DBWarp small logo for light surfaces")
+            BLUEPRINT_FOOTER_LIGHT_REL
         };
 
         self.line(
@@ -221,14 +210,23 @@ impl SlideB {
             1.0,
         );
         self.image(
-            FOOTER_X,
-            FOOTER_LOGO_Y,
-            FOOTER_LOGO_W,
-            FOOTER_LOGO_H,
+            FOOTER_LOCKUP_X,
+            FOOTER_LOCKUP_Y,
+            FOOTER_LOCKUP_W,
+            FOOTER_LOCKUP_H,
             logo_rel,
-            logo_name,
+            "DBWarp Blueprint logo",
         );
         if let Some(label) = confidentiality.filter(|value| !value.is_empty()) {
+            let display_units: usize = label
+                .chars()
+                .map(|ch| if ch.is_ascii() { 1 } else { 2 })
+                .sum();
+            let (label_size, label_height) = if display_units > 24 {
+                (1000, FOOTER_LONG_LABEL_H)
+            } else {
+                (1100, FOOTER_TEXT_H)
+            };
             self.text(
                 FOOTER_LOGO_INK_R,
                 FOOTER_TEXT_Y,
@@ -244,10 +242,10 @@ impl SlideB {
                 FOOTER_NOTE_X,
                 FOOTER_TEXT_Y,
                 FOOTER_NOTE_W,
-                FOOTER_TEXT_H,
+                label_height,
                 vec![para(
                     "l",
-                    vec![run(label, 1100, false, false, note_col, BODY_F)],
+                    vec![run(label, label_size, false, false, note_col, BODY_F)],
                 )],
                 "ctr",
             );

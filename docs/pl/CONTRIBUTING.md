@@ -16,8 +16,7 @@ i skupiaj się na zachowaniu, które można odtworzyć.
 
 ## Przygotowanie zmiany
 
-- Używaj przypiętego zestawu narzędzi i zablokowanych wersji zależności opisanych
-  w [BUILD.md](BUILD.md).
+- Użyj zależności w zablokowanych wersjach oraz kompilatora Rust w wersji co najmniej takiej, jaką określa `rust-version` w `Cargo.toml`, zgodnie z opisem w [BUILD.md](BUILD.md).
 - Ogranicz zakres zmian i dodaj testy regresji dla zmienionego zachowania.
 - Nigdy nie umieszczaj danych klientów, poświadczeń, szczegółów prywatnej
   infrastruktury ani identyfikujących dowodów audytu w poprawce lub zestawie
@@ -34,7 +33,7 @@ i skupiaj się na zachowaniu, które można odtworzyć.
 
 ## Kontrole lokalne
 
-W repozytorium źródłowym, po zainstalowaniu przypiętego zestawu narzędzi:
+W repozytorium źródłowym, po zainstalowaniu kompilatora Rust w wersji co najmniej takiej, jaką określa `rust-version` w `Cargo.toml`:
 
 ```bash
 cargo fmt --all --check

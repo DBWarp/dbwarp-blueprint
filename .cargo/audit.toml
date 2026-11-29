@@ -1,7 +1,7 @@
 [advisories]
-# RUSTSEC-2025-0134 is an unmaintained notice, not a vulnerability. Blueprint
-# and the vendored MySQL driver use rustls-pemfile only to decode operator-
-# supplied PEM certificates and private keys. The advisory offers no patched
-# release. Remove this exception when both callers move to the PEM support in
-# rustls-pki-types.
-ignore = ["RUSTSEC-2025-0134"]
+# RUSTSEC-2026-0543: chrono provides RFC 3339 parsing/formatting and UTC date
+# arithmetic in Blueprint and the shared core, and is also required by Arrow
+# and tokio-postgres. Replacing it safely requires a separately reviewed API
+# migration plus parent dependency changes; the advisory offers no patched
+# chrono release.
+ignore = ["RUSTSEC-2026-0543"]

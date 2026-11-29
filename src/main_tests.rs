@@ -111,8 +111,8 @@ mod tests {
             )
             .unwrap(),
             [
-                0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
-                19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+                0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+                23, 24, 25, 26, 27, 28, 29, 30, 31,
             ]
         );
         assert!(parse_anonymization_key(b"too-short").is_err());
@@ -470,7 +470,10 @@ mod tests {
 
         sync_batch_artifact_tree(&artifact).unwrap();
 
-        assert_eq!(std::fs::read_to_string(&artifact).unwrap(), "kind = \"test\"\n");
+        assert_eq!(
+            std::fs::read_to_string(&artifact).unwrap(),
+            "kind = \"test\"\n"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -1073,6 +1076,13 @@ path = "erp.parquet"
             ))
         );
 
+        let maximum_label = "W".repeat(48);
+        assert_eq!(
+            parse_deck_confidentiality(&maximum_label),
+            Ok(DeckConfidentiality::Custom(maximum_label))
+        );
+        assert!(parse_deck_confidentiality(&"W".repeat(49)).is_err());
+
         for unsafe_value in [
             " leading-space",
             "CLIENT\u{202e}LEAK",
@@ -1457,6 +1467,86 @@ path = "erp.parquet"
     }
 
     #[test]
+    fn optional_deck_write_failure_keeps_the_completed_blueprint_successful() {
+        let root = temp_test_dir("dbwarp-blueprint-optional-deck-warning");
+        std::fs::create_dir_all(&root).expect("create test directory");
+        let blocked_parent = root.join("not-a-directory");
+        std::fs::write(&blocked_parent, b"block child creation").expect("create blocking file");
+        let spool_path = root.join("capture.spool");
+        let version =
+            crate::oracle_provider::OracleVersion::from_components(&[21, 3, 0, 0, 0]).unwrap();
+        let capture = crate::oracle_basic::tests::fixture();
+        std::fs::write(
+            &spool_path,
+            crate::oracle_dba_spool::tests::fixture_spool(&capture, version),
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&spool_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let output = root.join("blueprint.toml");
+        let deck = blocked_parent.join("blueprint.pptx");
+        let cli = Cli::try_parse_from([
+            "dbwarp-blueprint",
+            "--from-oracle-basic",
+            spool_path.to_str().unwrap(),
+            "--acknowledge-oracle-preview",
+            "--out",
+            output.to_str().unwrap(),
+            "--deck",
+            deck.to_str().unwrap(),
+        ])
+        .unwrap();
+        let mut audit = AuditLog::new("blueprint", 1_000);
+        run_with_audit(&cli, &mut audit).expect("completed Blueprint remains a successful command");
+        let preserved = dbwarp_blueprint_core::read_blueprint_toml(&output).unwrap();
+        assert_eq!(preserved.tables.len(), 1);
+        assert!(!preserved.tables.values().next().unwrap().cols.is_empty());
+        assert!(audit.warnings.iter().any(|warning| {
+            warning.starts_with("DBP1506W ") && warning.contains("DBP1503E creating deck dir")
+        }));
+        assert!(audit
+            .files_written_local
+            .iter()
+            .any(|file| file.path == output));
+        assert!(!deck.exists());
+
+        let deck_only = Cli::try_parse_from([
+            "dbwarp-blueprint",
+            "--from-toml",
+            output.to_str().unwrap(),
+            "--deck",
+            deck.to_str().unwrap(),
+        ])
+        .unwrap();
+        let error = run_with_audit(&deck_only, &mut AuditLog::new("deck-only", 1_000)).unwrap_err();
+        assert!(format!("{error:#}").contains("DBP1503E"));
+
+        let mut missing = capture;
+        let tables = missing
+            .outcomes
+            .iter_mut()
+            .find(|outcome| outcome.query_id == "oracle-tables")
+            .unwrap();
+        tables.rows.clear();
+        tables.status = crate::oracle_session::OracleQueryStatus::Failed {
+            class: crate::oracle_session::OracleQueryFailure::PermissionDenied,
+        };
+        std::fs::write(
+            &spool_path,
+            crate::oracle_dba_spool::tests::fixture_spool(&missing, version),
+        )
+        .unwrap();
+        std::fs::remove_file(&output).unwrap();
+        let error = run_with_audit(&cli, &mut AuditLog::new("missing-floor", 1_000)).unwrap_err();
+        assert!(format!("{error:#}").contains("DBP1505E"));
+        assert!(!output.exists());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn from_toml_dry_run_reads_and_writes_nothing() {
         let manifest_dir = env!("CARGO_MANIFEST_DIR");
         let input = PathBuf::from(format!(
@@ -1530,7 +1620,7 @@ path = "erp.parquet"
     /// byte-equal output to the committed `_expected.toml`. Re-parse that
     /// output through
     /// the canonical Rust `BlueprintFile` deserializer to prove the Python
-    /// path produces a file the Rust estimator will accept.
+    /// path produces a file the Rust Blueprint reader will accept.
     ///
     /// The script and the Rust binary are two encoders of the same TOML
     /// format. This test is the seam that catches drift in either.
@@ -1752,7 +1842,10 @@ GROUP BY s.name ORDER BY s.name;";
         let first = run_with_key("first.key", "42");
         let second = run_with_key("second.key", "24");
         let _ = std::fs::remove_dir_all(&key_dir);
-        assert_ne!(first, second, "different secret keys must change anonymous ordering");
+        assert_ne!(
+            first, second,
+            "different secret keys must change anonymous ordering"
+        );
     }
 
     #[cfg(unix)]
@@ -1785,7 +1878,10 @@ GROUP BY s.name ORDER BY s.name;";
         let _ = std::fs::remove_dir_all(&key_dir);
 
         assert!(!output.status.success(), "unsafe key mode must be refused");
-        assert!(output.stdout.is_empty(), "refusal must not emit a Blueprint");
+        assert!(
+            output.stdout.is_empty(),
+            "refusal must not emit a Blueprint"
+        );
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.contains("group and other read bits must be clear"));
         assert!(

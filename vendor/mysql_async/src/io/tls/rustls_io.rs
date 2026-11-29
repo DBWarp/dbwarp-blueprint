@@ -7,11 +7,10 @@ use rustls::{
         danger::{ServerCertVerified, ServerCertVerifier},
         WebPkiServerVerifier,
     },
-    pki_types::{CertificateDer, ServerName},
-    ClientConfig, RootCertStore,
+    pki_types::{pem::PemObject, CertificateDer, ServerName},
+    CertificateError, ClientConfig, Error as RustlsError, RootCertStore,
 };
 
-use rustls_pemfile::certs;
 use tokio_rustls::TlsConnector;
 
 use crate::{io::Endpoint, Result, SslOpts, TlsError};
@@ -23,9 +22,9 @@ impl SslOpts {
         for root_cert in self.root_certs() {
             let root_cert_data = root_cert.read().await?;
             let mut seen = false;
-            for cert in certs(&mut &*root_cert_data) {
+            for cert in CertificateDer::pem_slice_iter(strip_bom(&root_cert_data)) {
                 seen = true;
-                output.push(cert?);
+                output.push(cert.map_err(|error| crate::Error::Other(Box::new(error)))?);
             }
 
             if !seen && !root_cert_data.is_empty() {
@@ -34,6 +33,84 @@ impl SslOpts {
         }
 
         Ok(output)
+    }
+}
+
+/// Strip one leading UTF-8 byte-order mark, if present. PEM is ASCII text and a
+/// mark glued to the first `-----BEGIN` line would hide the first certificate.
+fn strip_bom(bytes: &[u8]) -> &[u8] {
+    bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::opts::PathOrBuf;
+
+    #[tokio::test]
+    async fn root_loader_keeps_pem_chains() {
+        let pem = b"-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n\
+            -----BEGIN CERTIFICATE-----\nBAUG\n-----END CERTIFICATE-----\n";
+        let options = SslOpts::default().with_root_certs(vec![PathOrBuf::from(pem.as_slice())]);
+
+        let certificates = options.load_root_certs().await.unwrap();
+        assert_eq!(certificates.len(), 2);
+        assert_eq!(certificates[0].as_ref(), &[1, 2, 3]);
+        assert_eq!(certificates[1].as_ref(), &[4, 5, 6]);
+    }
+
+    #[tokio::test]
+    async fn root_loader_accepts_a_bom_prefixed_certificate() {
+        let pem = b"\xEF\xBB\xBF-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n";
+        let options = SslOpts::default().with_root_certs(vec![PathOrBuf::from(pem.as_slice())]);
+
+        let certificates = options.load_root_certs().await.unwrap();
+        assert_eq!(certificates.len(), 1);
+        assert_eq!(certificates[0].as_ref(), &[1, 2, 3]);
+    }
+
+    #[tokio::test]
+    async fn root_loader_accepts_a_bom_prefixed_certificate_bundle() {
+        let pem = b"\xEF\xBB\xBF-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n\
+            -----BEGIN CERTIFICATE-----\nBAUG\n-----END CERTIFICATE-----\n";
+        let options = SslOpts::default().with_root_certs(vec![PathOrBuf::from(pem.as_slice())]);
+
+        let certificates = options.load_root_certs().await.unwrap();
+        assert_eq!(certificates.len(), 2);
+        assert_eq!(certificates[0].as_ref(), &[1, 2, 3]);
+        assert_eq!(certificates[1].as_ref(), &[4, 5, 6]);
+    }
+
+    #[tokio::test]
+    async fn root_loader_keeps_der_fallback() {
+        let der = vec![1, 2, 3];
+        let options = SslOpts::default().with_root_certs(vec![PathOrBuf::from(der)]);
+
+        let certificates = options.load_root_certs().await.unwrap();
+        assert_eq!(certificates.len(), 1);
+        assert_eq!(certificates[0].as_ref(), &[1, 2, 3]);
+    }
+
+    #[tokio::test]
+    async fn root_loader_fails_closed_on_malformed_pem() {
+        let malformed = b"-----BEGIN CERTIFICATE-----\nnot-base64!\n";
+        let options =
+            SslOpts::default().with_root_certs(vec![PathOrBuf::from(malformed.as_slice())]);
+
+        assert!(options.load_root_certs().await.is_err());
+    }
+
+    #[test]
+    fn domain_skip_recognizes_only_typed_name_mismatches() {
+        assert!(certificate_name_mismatch(&RustlsError::InvalidCertificate(
+            CertificateError::NotValidForName
+        )));
+        assert!(!certificate_name_mismatch(&RustlsError::InvalidCertificate(
+            CertificateError::UnknownIssuer
+        )));
+        assert!(!certificate_name_mismatch(&RustlsError::General(
+            "NotValidForName".to_string()
+        )));
     }
 }
 
@@ -47,10 +124,8 @@ impl Endpoint {
 
         let user_roots = ssl_opts.load_root_certs().await?;
         let mut root_store = RootCertStore::empty();
-        // DBWarp Blueprint patch: when the caller supplies explicit root
-        // certificates, trust ONLY those roots. Upstream mysql_async appends
-        // user roots to webpki_roots, which violates DBWarp Blueprint's
-        // restrictive --tls-ca contract.
+        // Caller-supplied roots replace the public root set. Combining the two
+        // sets would make a custom CA option less restrictive than requested.
         if user_roots.is_empty() {
             root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().map(|x| x.to_owned()));
         }
@@ -123,36 +198,6 @@ impl DangerousVerifier {
 }
 
 impl ServerCertVerifier for DangerousVerifier {
-    // fn verify_server_cert(
-    //     &self,
-    //     end_entity: &Certificate,
-    //     intermediates: &[Certificate],
-    //     server_name: &rustls::ServerName,
-    //     scts: &mut dyn Iterator<Item = &[u8]>,
-    //     ocsp_response: &[u8],
-    //     now: std::time::SystemTime,
-    // ) -> std::result::Result<rustls::client::ServerCertVerified, rustls::Error> {
-    //     if self.accept_invalid_certs {
-    //         Ok(rustls::client::ServerCertVerified::assertion())
-    //     } else {
-    //         match self.verifier.verify_server_cert(
-    //             end_entity,
-    //             intermediates,
-    //             server_name,
-    //             scts,
-    //             ocsp_response,
-    //             now,
-    //         ) {
-    //             Ok(assertion) => Ok(assertion),
-    //             Err(ref e)
-    //                 if e.to_string().contains("NotValidForName") && self.skip_domain_validation =>
-    //             {
-    //                 Ok(rustls::client::ServerCertVerified::assertion())
-    //             }
-    //             Err(e) => Err(e),
-    //         }
-    //     }
-    // }
     fn verify_server_cert(
         &self,
         end_entity: &CertificateDer<'_>,
@@ -172,8 +217,8 @@ impl ServerCertVerifier for DangerousVerifier {
                 now,
             ) {
                 Ok(assertion) => Ok(assertion),
-                Err(ref e)
-                    if e.to_string().contains("NotValidForName") && self.skip_domain_validation =>
+                Err(ref error)
+                    if self.skip_domain_validation && certificate_name_mismatch(error) =>
                 {
                     Ok(ServerCertVerified::assertion())
                 }
@@ -205,4 +250,12 @@ impl ServerCertVerifier for DangerousVerifier {
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
         self.verifier.supported_verify_schemes()
     }
+}
+
+fn certificate_name_mismatch(error: &RustlsError) -> bool {
+    matches!(
+        error,
+        RustlsError::InvalidCertificate(CertificateError::NotValidForName)
+            | RustlsError::InvalidCertificate(CertificateError::NotValidForNameContext { .. })
+    )
 }

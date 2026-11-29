@@ -623,10 +623,11 @@ fn publish_batch_staging_dir(staging_dir: &Path, published_dir: &Path) -> Result
     if let Err(error) = std::fs::rename(staging_dir, published_dir) {
         let restore_error = had_previous
             .then(|| std::fs::rename(&backup, published_dir).err())
-            .flatten();
+            .flatten()
+            .map_or_else(|| "none".to_string(), |error| error.to_string());
         return Err(error).with_context(|| {
             format!(
-                "DBP1113E publishing completed batch output {}; rollback error: {:?}. Next: inspect the sibling backup directory before retrying.",
+                "DBP1113E publishing completed batch output {}; rollback error: {}. Next: inspect the sibling backup directory before retrying.",
                 published_dir.display(),
                 restore_error
             )

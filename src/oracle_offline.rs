@@ -2,7 +2,7 @@
 //!
 //! The stream carries an Oracle Basic capture created by the SQL*Plus path and
 //! consumed by offline Basic mapping. It contains native catalogue names
-//! and therefore remains a customer-local sensitive input; only the mapped,
+//! and therefore remains a sensitive local input; only the mapped,
 //! anonymised Blueprint is publishable.  Decoding replays no SQL and accepts
 //! no query contract other than the exact registry compiled into this build.
 //! Checksums detect accidental corruption and bind the file to that registry;
@@ -374,7 +374,7 @@ impl StreamPayload {
         stream_bytes: u64,
     ) -> Result<DecodedOracleBasicCapture> {
         if self.query_pack_version != ORACLE_BASIC_QUERY_PACK_VERSION {
-            bail!("DBP1505E unsupported Oracle Basic query-pack version");
+            bail!("DBP1505E unsupported Oracle Basic query-set version");
         }
         let server_version = OracleVersion::from_components(&self.server_version)
             .ok_or_else(|| anyhow!("DBP1505E invalid Oracle server version in offline stream"))?;
@@ -394,9 +394,9 @@ impl StreamPayload {
         }
         validate_capture_identity(&self.capturing_principal, 128)?;
         validate_capture_identity(&self.database_identity, 512)?;
-        let query_pack_sha256 = decode_sha256(&self.query_pack_sha256, "query pack")?;
+        let query_pack_sha256 = decode_sha256(&self.query_pack_sha256, "query set")?;
         if query_pack_sha256 != query_pack_sha256_for(server_version, artifact_detail) {
-            bail!("DBP1505E Oracle Basic query-pack checksum does not match this build");
+            bail!("DBP1505E Oracle Basic query-set checksum does not match this build");
         }
         let kind = match self.owner_scope.kind.as_str() {
             "authenticated-owner" => OracleOwnerScopeKind::AuthenticatedOwner,
@@ -423,7 +423,12 @@ impl StreamPayload {
             kind,
             self.owner_scope.omitted_unrepresentable_owners,
         )
-        .map_err(|reason| anyhow!("DBP1505E invalid Oracle owner scope: {reason:?}"))?;
+        .map_err(|reason| {
+            anyhow!(
+                "DBP1505E invalid Oracle owner scope (reason={})",
+                reason.token()
+            )
+        })?;
         let limits = self.limits.decode()?;
         if stream_bytes > max_stream_bytes(limits) {
             bail!("DBP1505E Oracle Basic offline stream exceeds its captured file-size bound");
@@ -555,7 +560,7 @@ impl WireCapture {
                 || wire.view != query.view
                 || wire.owner_ordinal != owner_ordinal
             {
-                bail!("DBP1505E Oracle Basic stream does not match query-pack ordering");
+                bail!("DBP1505E Oracle Basic stream does not match query-set ordering");
             }
             let status = wire.status.decode(query.presence)?;
             if reached_abort_boundary && !matches!(status, OracleQueryStatus::NotReached) {
@@ -624,7 +629,7 @@ impl WireCapture {
             let mut rows = Vec::with_capacity(wire.rows.len());
             for row in wire.rows {
                 if row.0.len() != width {
-                    bail!("DBP1505E Oracle Basic row width does not match the query pack");
+                    bail!("DBP1505E Oracle Basic row width does not match the query set");
                 }
                 let mut values = Vec::with_capacity(width);
                 for value in row.0 {

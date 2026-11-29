@@ -16,8 +16,7 @@ un trato respetuoso y centre las conversaciones en comportamientos reproducibles
 
 ## Preparar un cambio
 
-- Utilice la cadena de herramientas fijada y las dependencias bloqueadas que se
-  describen en [BUILD.md](BUILD.md).
+- Utilice las dependencias bloqueadas y un compilador Rust cuya versión sea igual o superior a la indicada por `rust-version` en `Cargo.toml`, como se describe en [BUILD.md](BUILD.md).
 - Limite el alcance de los cambios y añada cobertura de regresión para los
   comportamientos modificados.
 - Nunca incluya datos de clientes, credenciales, detalles de infraestructura
@@ -36,8 +35,7 @@ un trato respetuoso y centre las conversaciones en comportamientos reproducibles
 
 ## Comprobaciones locales
 
-Desde el repositorio de código fuente, con la cadena de herramientas fijada
-instalada:
+Desde el repositorio de código fuente, con un compilador Rust instalado cuya versión sea igual o superior a la indicada por `rust-version` en `Cargo.toml`:
 
 ```bash
 cargo fmt --all --check

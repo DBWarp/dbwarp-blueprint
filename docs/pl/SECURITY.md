@@ -69,13 +69,7 @@ poleceń lub wskazane przez dane wejściowe przetwarzania wsadowego albo pakietu
 
 Aplikacja nie ma jawnej ścieżki zapasowej odczytującej `~/.pgpass`, `~/.my.cnf`, pliki poświadczeń chmurowych, klucze SSH, historię powłoki ani domyślne zmienne środowiskowe haseł baz danych. Biblioteki platformy obsługujące bazę danych, TLS, DNS i tożsamość mogą nadal korzystać z własnej konfiguracji systemowej i pamięci poświadczeń; użyj śledzenia systemu operacyjnego, gdy zasady wymagają pełnego inwentarza procesu i bibliotek.
 
-W przypadku PostgreSQL i MySQL dostarczony pakiet PEM `--tls-ca` zastępuje
-wkompilowane korzenie Mozilla. SQL Server używa magazynu zaufania systemu
-operacyjnego, gdy pominięto `--tls-ca`; dostarczony plik `.pem` lub `.crt` musi
-zawierać dokładnie jeden certyfikat CA i zastępuje te korzenie. SQL Server
-sprawdza nazwę hosta w obu trybach weryfikujących certyfikat i odrzuca
-`--tls-cert`/`--tls-key` z kodem `DBP1015E`, ponieważ jego sterownik nie
-implementuje uwierzytelniania certyfikatem klienta.
+Dla PostgreSQL i MySQL dostarczony pakiet PEM `--tls-ca` zastępuje wbudowane certyfikaty główne Mozilla. SQL Server korzysta z magazynu zaufanych certyfikatów systemu operacyjnego, gdy `--tls-ca` zostanie pominięty; dostarczony pakiet PEM `.pem` lub `.crt`, albo pojedynczy certyfikat `.der`, zastępuje te certyfikaty główne. SQL Server weryfikuje nazwę hosta w obu trybach weryfikacji certyfikatów i odrzuca `--tls-cert`/`--tls-key` z kodem `DBP1015E`, ponieważ jego sterownik nie implementuje uwierzytelniania za pomocą certyfikatu klienta.
 
 ## Zapisywane pliki
 

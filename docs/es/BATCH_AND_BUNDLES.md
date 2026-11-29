@@ -14,7 +14,7 @@ Utilice un `blueprint.toml` cuando esté compartiendo una sola base de datos, un
 Una ejecución por lotes escribe un directorio:
 
 ```text
-customer-blueprint-bundle/
+blueprint-bundle/
   bundle.toml
   blueprints/
     erp_pg.blueprint.toml
@@ -34,8 +34,8 @@ Para compartir un paquete como un solo archivo, comprima el directorio en un ún
 
 ```bash
 dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 La forma empaquetada integra cada Blueprint secundario en su entrada de origen. Conserva los identificadores de origen, las etiquetas, los identificadores de grupo de conjuntos de datos y los metadatos de rutas de auditoría proporcionados por el operador; utilice valores anónimos en el manifiesto e inspeccione el archivo empaquetado antes de transferirlo. El directorio de trabajo resulta más fácil de revisar, pero también contiene auditorías detalladas y cualquier archivo `errors.txt`; no lo transfiera completo de forma predeterminada.
@@ -154,8 +154,8 @@ Realice primero una simulación:
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -163,8 +163,8 @@ Ejecute el lote:
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -207,7 +207,7 @@ se conozca incluso cuando esta comprobación estructural sea satisfactoria.
 Enumerar los orígenes:
 
 ```bash
-dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 Las primeras líneas muestran `aggregation`, las `sources` físicas,
@@ -221,7 +221,7 @@ Enumerar un subconjunto de orígenes con una etiqueta determinada:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-list customer-blueprint-bundle/bundle.toml \
+  --bundle-list blueprint-bundle/bundle.toml \
   --select tag=erp
 ```
 
@@ -229,7 +229,7 @@ Extraer un origen:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -238,7 +238,7 @@ Extraer una tabla de un origen:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```

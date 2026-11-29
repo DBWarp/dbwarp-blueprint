@@ -59,14 +59,7 @@ serveur. Vérifiez que le travail du serveur est arrêté avant de réessayer.
 
 L'application ne possède aucun chemin de repli explicite qui lise `~/.pgpass`, `~/.my.cnf`, les fichiers d'informations d'identification cloud, les clés SSH, l'historique du shell ou les variables d'environnement de mot de passe de base de données par défaut. Les bibliothèques de base de données, TLS, DNS et d'identité de la plateforme peuvent toujours consulter leur propre configuration système et leurs caches d'informations d'identification ; utilisez une trace du système d'exploitation lorsque la politique exige un inventaire complet du processus et de ses bibliothèques.
 
-Pour PostgreSQL et MySQL, un bundle PEM fourni avec `--tls-ca` remplace les
-certificats racines Mozilla intégrés. SQL Server utilise le magasin de confiance
-du système d'exploitation lorsque `--tls-ca` est omis ; un fichier `.pem` ou
-`.crt` fourni doit contenir exactement un certificat d'autorité de
-certification et remplace ces certificats racines. SQL Server valide le nom
-d'hôte dans les deux modes de vérification des certificats et refuse
-`--tls-cert`/`--tls-key` avec `DBP1015E`, car son pilote n'implémente pas
-l'authentification par certificat client.
+Pour PostgreSQL et MySQL, un bundle PEM fourni avec `--tls-ca` remplace les certificats racines Mozilla intégrés. SQL Server utilise le magasin de confiance du système d'exploitation lorsque `--tls-ca` est omis ; un bundle PEM `.pem` ou `.crt` fourni, ou un certificat `.der`, remplace ces certificats racines. SQL Server valide le nom d'hôte dans les deux modes de vérification des certificats et rejette `--tls-cert`/`--tls-key` avec `DBP1015E` car son pilote n'implémente pas l'authentification par certificat client.
 
 ## Fichiers écrits
 

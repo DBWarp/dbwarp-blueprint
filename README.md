@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/dbwarp-logo-dark.png">
-    <img src=".github/assets/dbwarp-logo-light.png" alt="DBWarp" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/dbwarp-blueprint-lockup-dark.png">
+    <img src=".github/assets/dbwarp-blueprint-lockup-light.png" alt="DBWarp Blueprint" width="420">
   </picture>
 </p>
 
@@ -53,6 +53,11 @@ sizing and planning without receiving database access, dumps, schema names, or
 row data.
 
 It connects to PostgreSQL, MySQL, or SQL Server, reads catalog metadata, optionally measures local compression from a bounded row sample, and writes plain-text TOML. It can also derive a Blueprint from local Parquet or Avro files in offline mode when the input is already a structured data file rather than a live database. You can open the output, review every line, and decide whether to share it.
+
+Oracle Basic catalogue capture is supported as a preview: a DBA runs the
+[capture pack](sql/capture/README.md) on the database host, and the spool is
+converted offline. Its database permissions are described in
+[ORACLE_PREVIEW.md](sql/grants/ORACLE_PREVIEW.md).
 
 Optionally, `--deck blueprint.pptx` also writes a PowerPoint summary of the same anonymized Blueprint. The deck can be written during a live database run, or later from a reviewed TOML file with `--from-toml blueprint.toml --deck blueprint.pptx`. The deck writer is built into the Rust binary and makes no network connection.
 
@@ -333,15 +338,15 @@ use a batch manifest and write a bundle directory:
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -351,10 +356,10 @@ directory by default. You can list, extract, or create a separately reviewed
 packed Blueprint bundle:
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
-./dbwarp-blueprint --bundle-extract customer-blueprint-bundle/bundle.toml \
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 --out table-042.blueprint.toml
-./dbwarp-blueprint --bundle-pack customer-blueprint-bundle --out customer-blueprint-bundle.packed.toml
+./dbwarp-blueprint --bundle-pack blueprint-bundle --out blueprint-bundle.packed.toml
 ```
 
 See [`docs/BATCH_AND_BUNDLES.md`](docs/BATCH_AND_BUNDLES.md) for manifest

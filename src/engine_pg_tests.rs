@@ -2,6 +2,557 @@
 mod tests {
     use super::*;
 
+    fn pg_type_identity(
+        namespace: &str,
+        kind: &str,
+        name: &str,
+        extension: Option<&str>,
+    ) -> PgTypeIdentity {
+        PgTypeIdentity {
+            oid: if namespace == "pg_catalog" { 25 } else { 16_384 },
+            namespace: namespace.to_string(),
+            namespace_sql: namespace.to_string(),
+            kind: kind.to_string(),
+            name: name.to_string(),
+            extension: extension.map(str::to_string),
+        }
+    }
+
+    fn pg_type_identity_with_sql_namespace(
+        namespace: &str,
+        namespace_sql: &str,
+        kind: &str,
+        name: &str,
+        extension: Option<&str>,
+    ) -> PgTypeIdentity {
+        let mut identity = pg_type_identity(namespace, kind, name, extension);
+        identity.namespace_sql = namespace_sql.to_string();
+        identity
+    }
+
+    fn pg_type_evidence(
+        outer: PgTypeIdentity,
+        array_element: Option<PgTypeIdentity>,
+    ) -> PgColumnTypeEvidence {
+        PgColumnTypeEvidence {
+            outer,
+            array_element,
+        }
+    }
+
+    #[test]
+    fn native_type_records_catalogue_builtin_declarations_without_reinterpreting_them() {
+        let builtin = pg_type_evidence(
+            pg_type_identity("pg_catalog", "b", "text", None),
+            None,
+        );
+        for declaration in [
+            "text",
+            "character varying",
+            "character varying(20)",
+            "character(8)",
+            "bytea",
+            "numeric",
+            "numeric(10,2)",
+            "bit varying(12)",
+            "interval day to second(3)",
+            "inet",
+            "uuid",
+            "jsonb",
+            "name",
+            "point",
+        ] {
+            assert_eq!(
+                pg_native_type_declaration(declaration, Some(&builtin)),
+                declaration
+            );
+        }
+
+        for (kind, declaration) in [("r", "int4range"), ("m", "int4multirange")] {
+            let evidence = pg_type_evidence(
+                pg_type_identity("pg_catalog", kind, declaration, None),
+                None,
+            );
+            assert_eq!(
+                pg_native_type_declaration(declaration, Some(&evidence)),
+                declaration
+            );
+        }
+
+        for declaration in ["integer[]", "character varying(20)[]"] {
+            let evidence = pg_type_evidence(
+                pg_type_identity("pg_catalog", "b", "_array", None),
+                Some(pg_type_identity("pg_catalog", "b", "element", None)),
+            );
+            assert_eq!(
+                pg_native_type_declaration(declaration, Some(&evidence)),
+                declaration
+            );
+        }
+    }
+
+    #[test]
+    fn native_type_records_only_approved_extension_membership_and_removes_schema() {
+        for (type_name, extension, declaration) in [
+            ("citext", "citext", "citext"),
+            ("vector", "vector", "vector(768)"),
+            ("halfvec", "vector", "halfvec(768)"),
+            ("sparsevec", "vector", "sparsevec(768)"),
+            ("hstore", "hstore", "hstore"),
+            ("geometry", "postgis", "geometry(Point,4326)"),
+            ("geography", "postgis", "geography(Point,4326)"),
+        ] {
+            let evidence = pg_type_evidence(
+                pg_type_identity("extensions", "b", type_name, Some(extension)),
+                None,
+            );
+            assert_eq!(
+                pg_native_type_declaration(declaration, Some(&evidence)),
+                declaration
+            );
+            assert_eq!(
+                pg_native_type_declaration(
+                    &format!("extensions.{declaration}"),
+                    Some(&evidence)
+                ),
+                declaration
+            );
+
+            let array = pg_type_evidence(
+                pg_type_identity("extensions", "b", &format!("_{type_name}"), None),
+                Some(pg_type_identity(
+                    "extensions",
+                    "b",
+                    type_name,
+                    Some(extension),
+                )),
+            );
+            assert_eq!(
+                pg_native_type_declaration(
+                    &format!("extensions.{declaration}[]"),
+                    Some(&array)
+                ),
+                format!("{declaration}[]")
+            );
+        }
+
+        for (namespace, namespace_sql, declaration, expected) in [
+            ("citext", "citext", "citext.citext", "citext"),
+            (
+                "Ext Types",
+                "\"Ext Types\"",
+                "\"Ext Types\".citext",
+                "citext",
+            ),
+        ] {
+            let scalar = pg_type_evidence(
+                pg_type_identity_with_sql_namespace(
+                    namespace,
+                    namespace_sql,
+                    "b",
+                    "citext",
+                    Some("citext"),
+                ),
+                None,
+            );
+            assert_eq!(
+                pg_native_type_declaration(declaration, Some(&scalar)),
+                expected
+            );
+
+            let array = pg_type_evidence(
+                pg_type_identity_with_sql_namespace(
+                    namespace,
+                    namespace_sql,
+                    "b",
+                    "_citext",
+                    None,
+                ),
+                Some(pg_type_identity_with_sql_namespace(
+                    namespace,
+                    namespace_sql,
+                    "b",
+                    "citext",
+                    Some("citext"),
+                )),
+            );
+            assert_eq!(
+                pg_native_type_declaration(&format!("{declaration}[]"), Some(&array)),
+                format!("{expected}[]")
+            );
+        }
+    }
+
+    #[test]
+    fn unavailable_or_incomplete_type_evidence_never_withdraws_column_data() {
+        assert_eq!(
+            pg_native_type_declaration_for_column(
+                "timestamp(3) with time zone",
+                None,
+                true,
+            ),
+            "timestamp(3) with time zone"
+        );
+        assert!(pg_native_type_declaration_for_column("timetz", None, false).is_empty());
+        assert!(pg_native_type_declaration_for_column("timestamptz", None, false).is_empty());
+        assert!(pg_native_type_declaration("character varying(20)", None).is_empty());
+
+        let outer = pg_type_identity("pg_catalog", "b", "_int4", None);
+        assert!(pg_column_type_evidence(
+            outer,
+            true,
+            Some(23),
+            Some("pg_catalog".to_string()),
+            None,
+            Some("b".to_string()),
+            Some("int4".to_string()),
+            None,
+        )
+        .is_none());
+
+        let mut audit = AuditLog::default();
+        let omitted = omit_pg_native_type_after_query_failure(&mut audit, 125).unwrap();
+        assert!(omitted.is_empty());
+        assert_eq!(audit.queries.len(), 1);
+        assert_eq!(audit.queries[0].outcome, crate::audit::QueryOutcome::Failed);
+        assert_eq!(audit.queries[0].rows, None);
+        assert_eq!(audit.queries[0].elapsed_ms, 125);
+        assert_eq!(audit.queries[0].summary, PG_NATIVE_TYPE_QUERY_SUMMARY);
+    }
+
+    #[test]
+    fn site_defined_pg_catalog_types_and_their_arrays_do_not_disclose_names() {
+        let mut site = pg_type_identity("pg_catalog", "r", "private_range", None);
+        site.oid = 16_384;
+        assert!(
+            pg_native_type_declaration("private_range", Some(&pg_type_evidence(site, None)))
+                .is_empty()
+        );
+        let mut element = pg_type_identity("pg_catalog", "e", "private_status", None);
+        element.oid = 20_000;
+        // Even a system-range array OID is insufficient when its element is
+        // site-defined; retain the column, but omit this optional declaration.
+        let array = pg_type_evidence(
+            pg_type_identity("pg_catalog", "b", "_private_status", None),
+            Some(element),
+        );
+        assert!(pg_native_type_declaration("private_status[]", Some(&array)).is_empty());
+    }
+
+    #[test]
+    fn optional_evidence_collector_keeps_good_rows_when_one_row_is_bad() {
+        let (evidence, failed) = collect_pg_optional_evidence([
+            Ok(Some(((42, 1), "first"))),
+            Err(anyhow::anyhow!("unreadable optional row")),
+            Ok(None),
+            Ok(Some(((42, 2), "second"))),
+        ]);
+
+        assert!(failed);
+        assert_eq!(
+            evidence,
+            BTreeMap::from([((42, 1), "first"), ((42, 2), "second")])
+        );
+    }
+
+    #[test]
+    fn unreadable_native_type_row_keeps_other_optional_facts() {
+        let mut audit = AuditLog::default();
+        let retained = BTreeMap::from([(
+            (42, 1),
+            PgColumnTypeEvidenceRow {
+                type_oid: 25,
+                declaration: "text".to_string(),
+                evidence: pg_type_evidence(
+                    pg_type_identity("pg_catalog", "b", "text", None),
+                    None,
+                ),
+            },
+        )]);
+        let evidence = finish_pg_native_type_evidence_query(
+            &mut audit,
+            126,
+            2,
+            retained.clone(),
+            true,
+        )
+        .unwrap();
+
+        assert_eq!(evidence, retained);
+        assert_eq!(audit.queries.len(), 1);
+        assert_eq!(audit.queries[0].outcome, crate::audit::QueryOutcome::Failed);
+        assert_eq!(audit.queries[0].rows, None);
+        assert_eq!(audit.queries[0].elapsed_ms, 126);
+        assert_eq!(audit.queries[0].summary, PG_NATIVE_TYPE_QUERY_SUMMARY);
+    }
+
+    #[test]
+    fn type_evidence_must_match_the_mandatory_query_type_and_declaration() {
+        let evidence = pg_type_evidence(
+            pg_type_identity("pg_catalog", "b", "varchar", None),
+            None,
+        );
+        let candidate = PgColumnTypeEvidenceRow {
+            type_oid: 1043,
+            declaration: "character varying(20)".to_string(),
+            evidence: evidence.clone(),
+        };
+        let mut column = ColumnRow {
+            relid: 42,
+            attnum: 3,
+            attname: "value".to_string(),
+            type_oid: 1043,
+            type_str: "character varying(20)".to_string(),
+            builtin_temporal_type: false,
+            type_evidence: None,
+            type_structure: None,
+            not_null: false,
+            len_avg: 0,
+            len_p95: 0,
+        };
+
+        assert_eq!(
+            matching_pg_type_evidence(&column, &candidate),
+            Some(evidence)
+        );
+        column.type_oid = 23;
+        assert!(matching_pg_type_evidence(&column, &candidate).is_none());
+        column.type_oid = 1043;
+        column.type_str = "character varying(40)".to_string();
+        assert!(matching_pg_type_evidence(&column, &candidate).is_none());
+    }
+
+    #[test]
+    fn structural_type_facts_use_closed_classes_without_type_names() {
+        let array = pg_column_structure_evidence("e", true, 4, true);
+        assert_eq!(array.type_kind, "array");
+        assert_eq!(array.member_count, None);
+        assert_eq!(array.domain_has_check, None);
+
+        for (has_check, expected) in [(false, Some(false)), (true, Some(true))] {
+            let domain = pg_column_structure_evidence("d", false, 0, has_check);
+            assert_eq!(domain.type_kind, "domain");
+            assert_eq!(domain.member_count, None);
+            assert_eq!(domain.domain_has_check, expected);
+        }
+
+        let enumeration = pg_column_structure_evidence("e", false, 4, false);
+        assert_eq!(enumeration.type_kind, "enum");
+        assert_eq!(enumeration.member_count, Some(4));
+        assert_eq!(enumeration.domain_has_check, None);
+
+        for (catalog_kind, expected) in [("c", "composite"), ("r", "range")] {
+            let structure = pg_column_structure_evidence(catalog_kind, false, 0, false);
+            assert_eq!(structure.type_kind, expected);
+            assert_eq!(structure.member_count, None);
+            assert_eq!(structure.domain_has_check, None);
+        }
+
+        for catalog_kind in ["b", "m", "p", ""] {
+            assert_eq!(
+                pg_column_structure_evidence(catalog_kind, false, 0, false),
+                PgColumnStructureEvidence::default()
+            );
+        }
+        assert_eq!(
+            pg_column_structure_evidence("e", false, 0, false),
+            PgColumnStructureEvidence::default()
+        );
+    }
+
+    #[test]
+    fn structural_type_evidence_must_match_the_mandatory_column_read() {
+        let candidate = PgColumnStructureEvidenceRow {
+            type_oid: 16_384,
+            declaration: "app_status".to_string(),
+            evidence: pg_column_structure_evidence("e", false, 3, false),
+        };
+        let mut column = ColumnRow {
+            relid: 42,
+            attnum: 3,
+            attname: "value".to_string(),
+            type_oid: 16_384,
+            type_str: "app_status".to_string(),
+            builtin_temporal_type: false,
+            type_evidence: None,
+            type_structure: None,
+            not_null: false,
+            len_avg: 0,
+            len_p95: 0,
+        };
+
+        assert_eq!(
+            matching_pg_column_structure(&column, &candidate),
+            Some(candidate.evidence.clone())
+        );
+        column.type_oid += 1;
+        assert!(matching_pg_column_structure(&column, &candidate).is_none());
+        column.type_oid = candidate.type_oid;
+        column.type_str = "changed_during_capture".to_string();
+        assert!(matching_pg_column_structure(&column, &candidate).is_none());
+    }
+
+    #[test]
+    fn unavailable_structural_type_query_omits_only_structural_facts() {
+        let mut audit = AuditLog::default();
+        let omitted = omit_pg_column_structure_after_query_failure(&mut audit, 73).unwrap();
+        assert!(omitted.is_empty());
+        assert_eq!(audit.queries.len(), 1);
+        assert_eq!(audit.queries[0].outcome, crate::audit::QueryOutcome::Failed);
+        assert_eq!(audit.queries[0].rows, None);
+        assert_eq!(audit.queries[0].elapsed_ms, 73);
+        assert_eq!(audit.queries[0].summary, PG_COLUMN_STRUCTURE_QUERY_SUMMARY);
+    }
+
+    #[test]
+    fn unreadable_structural_type_row_keeps_other_optional_facts() {
+        let mut audit = AuditLog::default();
+        let retained = BTreeMap::from([(
+            (42, 1),
+            PgColumnStructureEvidenceRow {
+                type_oid: 16_384,
+                declaration: "mood".to_string(),
+                evidence: pg_column_structure_evidence("e", false, 3, false),
+            },
+        )]);
+        let evidence = finish_pg_column_structure_evidence_query(
+            &mut audit,
+            74,
+            2,
+            retained.clone(),
+            true,
+        )
+        .unwrap();
+
+        assert_eq!(evidence, retained);
+        assert_eq!(audit.queries.len(), 1);
+        assert_eq!(audit.queries[0].outcome, crate::audit::QueryOutcome::Failed);
+        assert_eq!(audit.queries[0].rows, None);
+        assert_eq!(audit.queries[0].elapsed_ms, 74);
+        assert_eq!(
+            audit.queries[0].summary,
+            PG_COLUMN_STRUCTURE_QUERY_SUMMARY
+        );
+    }
+
+    #[test]
+    fn native_type_omits_user_types_spoofs_and_unsafe_declarations() {
+        let omitted = [
+            pg_type_evidence(
+                pg_type_identity("app", "d", "integer", None),
+                None,
+            ),
+            pg_type_evidence(pg_type_identity("app", "e", "mood", None), None),
+            pg_type_evidence(pg_type_identity("app", "c", "address", None), None),
+            pg_type_evidence(pg_type_identity("app", "b", "private_type", None), None),
+            pg_type_evidence(
+                pg_type_identity("extensions", "b", "ltree", Some("ltree")),
+                None,
+            ),
+            pg_type_evidence(
+                pg_type_identity("extensions", "b", "vector", None),
+                None,
+            ),
+            pg_type_evidence(
+                pg_type_identity("extensions", "b", "vector", Some("postgis")),
+                None,
+            ),
+            pg_type_evidence(
+                pg_type_identity("pg_catalog", "b", "spoof", Some("unapproved")),
+                None,
+            ),
+            pg_type_evidence(
+                pg_type_identity("app", "b", "_domain", None),
+                Some(pg_type_identity("app", "d", "domain", None)),
+            ),
+            pg_type_evidence(
+                pg_type_identity("app", "b", "_enum", None),
+                Some(pg_type_identity("app", "e", "enum", None)),
+            ),
+        ];
+        for evidence in omitted {
+            assert!(pg_native_type_declaration("integer", Some(&evidence)).is_empty());
+        }
+
+        let builtin = pg_type_evidence(
+            pg_type_identity("pg_catalog", "b", "text", None),
+            None,
+        );
+        for declaration in [
+            "\"text\"",
+            "text';select 1;--",
+            "text/*comment*/",
+            "text\\suffix",
+            "têxt",
+            "text\n",
+            &"x".repeat(513),
+        ] {
+            assert!(pg_native_type_declaration(declaration, Some(&builtin)).is_empty());
+        }
+
+        let internal_char = pg_type_evidence(
+            pg_type_identity("pg_catalog", "b", "char", None),
+            None,
+        );
+        assert!(pg_native_type_declaration("\"char\"", Some(&internal_char)).is_empty());
+
+        let vector = pg_type_evidence(
+            pg_type_identity("extensions", "b", "vector", Some("vector")),
+            None,
+        );
+        for declaration in [
+            "other.vector(3)",
+            "extensions.vector_extra(3)",
+            "extensions.vector(3) trailing",
+            "extensions.vector((3))",
+        ] {
+            assert!(pg_native_type_declaration(declaration, Some(&vector)).is_empty());
+        }
+    }
+
+    #[test]
+    fn native_type_keeps_temporal_declarations_byte_for_byte() {
+        let temporal = pg_type_evidence(
+            pg_type_identity("pg_catalog", "b", "timestamp", None),
+            None,
+        );
+        for declaration in [
+            "timestamp(0) with time zone",
+            "timestamp(3) without time zone",
+            "timestamp with time zone",
+            "time(0) without time zone",
+            "time without time zone",
+        ] {
+            assert!(pg_blueprint_temporal_precision(declaration, true).is_some());
+            assert_eq!(
+                pg_native_type_declaration(declaration, Some(&temporal)),
+                declaration
+            );
+        }
+    }
+
+    #[test]
+    fn temporal_catalog_retains_zero_precision_and_parameterized_zone_identity() {
+        for (native, kind, precision) in [
+            ("timestamp(0) with time zone", "timestamptz", 0),
+            ("timestamp(3) without time zone", "timestamp", 3),
+            ("timestamp with time zone", "timestamptz", 6),
+            ("time(0) without time zone", "time", 0),
+            ("time without time zone", "time", 6),
+        ] {
+            assert_eq!(normalized_pg_type(native), kind);
+            assert_eq!(pg_blueprint_temporal_precision(native, true), Some(precision));
+        }
+        assert_eq!(pg_blueprint_temporal_precision("numeric(10,2)", true), None);
+        assert_eq!(pg_blueprint_temporal_precision("date", true), None);
+        assert_eq!(pg_blueprint_temporal_precision("timetz(3)", false), None);
+        assert!(pg_builtin_temporal_type(1083));
+        assert!(pg_builtin_temporal_type(1266));
+        assert!(pg_builtin_temporal_type(1114));
+        assert!(pg_builtin_temporal_type(1184));
+        assert!(!pg_builtin_temporal_type(16_384));
+    }
+
     #[test]
     fn unpopulated_materialized_views_are_not_sampled() {
         assert!(!pg_sampling_allowed("m", false, false));
@@ -27,9 +578,8 @@ mod tests {
             pg_blueprint_numeric_contract("double precision"),
             ("binary-float".to_string(), None, None, "binary".to_string())
         );
-        // The declared spelling is the KNOWN case: fixed-decimal with its
-        // facets parsed, where an earlier mapping said "unknown" and never
-        // populated precision or scale at all.
+        // The declared spelling is the known case: fixed-decimal with parsed
+        // precision and scale facets.
         assert_eq!(
             pg_blueprint_numeric_contract("numeric(10,2)"),
             (

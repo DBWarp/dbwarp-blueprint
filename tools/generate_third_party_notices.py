@@ -78,16 +78,26 @@ def licence_files(package_root: Path) -> list[Path]:
     return sorted(found, key=lambda path: path.relative_to(package_root).as_posix())
 
 
-def fallback_licence_files(package: dict[str, object]) -> list[tuple[str, bytes]]:
+def override_licence_files(package: dict[str, object]) -> list[tuple[str, bytes]]:
+    """Return the reviewed override files for this exact name and version.
+
+    Overrides are added alongside any licence-named files found in the
+    package, so a package whose own file only points to a licence it does not
+    include still ships the full text.
+    """
     name = safe_component(str(package["name"]))
     version = safe_component(str(package["version"]))
     override = OVERRIDES / f"{name}-{version}"
-    if override.is_dir():
-        return [
-            (path.relative_to(override).as_posix(), path.read_bytes())
-            for path in sorted(override.rglob("*"))
-            if path.is_file()
-        ]
+    if not override.is_dir():
+        return []
+    return [
+        (path.relative_to(override).as_posix(), path.read_bytes())
+        for path in sorted(override.rglob("*"))
+        if path.is_file()
+    ]
+
+
+def fallback_licence_files(package: dict[str, object]) -> list[tuple[str, bytes]]:
     expression = str(package.get("license") or "")
     if "Apache-2.0" in expression:
         return [("SELECTED-LICENSE-APACHE-2.0.txt", (ROOT / "LICENSE-APACHE").read_bytes())]
@@ -132,6 +142,16 @@ def build_tree(destination: Path, packages: list[dict[str, object]], total: int)
             data = source.read_bytes()
             target.write_bytes(data)
             copied.append({"path": relative.as_posix(), "sha256": sha256(data)})
+        for relative_name, data in override_licence_files(package):
+            if any(entry["path"] == relative_name for entry in copied):
+                raise SystemExit(
+                    f"licence override {name}-{version}/{relative_name} "
+                    "would replace a file shipped in the package"
+                )
+            target = package_dir / relative_name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            copied.append({"path": relative_name, "sha256": sha256(data)})
         if not copied:
             fallbacks = fallback_licence_files(package)
             if not fallbacks:

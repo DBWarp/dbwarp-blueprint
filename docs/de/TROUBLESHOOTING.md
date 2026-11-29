@@ -10,7 +10,7 @@ Fehler beginnen mit einem stabilen `DBPnnnnS`-Meldungscode, beispielsweise `DBP1
 
 ## Quellcode-Build endet mit Status 2 oder 3
 
-`build.sh` beendet sich mit dem Status 2, wenn die installierte `rustc`-Version nicht mit der in `rust-toolchain.toml` angegebenen Version übereinstimmt und der Netzwerkzugriff nicht explizit genehmigt wurde. Installieren Sie genau diese Rust-Version, oder erlauben Sie dem Skript, nach Überprüfung der Download-Grenzen seine festgelegte, checksum-überprüfte Bootstrap-Datei abzurufen:
+`build.sh` beendet sich mit dem Status 2, wenn keine installierte `rustc`-Version die Mindestanforderung `rust-version` in `Cargo.toml` erfüllt und der Netzwerkzugriff nicht explizit genehmigt wurde. Installieren Sie diese Rust-Version oder eine neuere, oder erlauben Sie dem Skript nach Überprüfung der Download-Grenzen, den Release-Compiler über seinen prüfsummenverifizierten Bootstrap zu installieren:
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -44,7 +44,7 @@ Unter Windows fehlen die Locale-Variablen normalerweise; übergeben Sie daher `-
 
 ## Bannerbreite oder Farben sehen falsch aus
 
-Die Bannerbreite stammt aus `COLUMNS`, sofern gesetzt, sonst aus der Konsole unter Linux und macOS, sonst beträgt sie 80 Spalten. Die Farbfähigkeit stammt aus `NO_COLOR`, `TERM` und `COLORTERM`; fehlt `TERM`, was unter Windows normal ist, werden 16 Farben verwendet. Überschreiben Sie dies mit `--color always`, `--color never` oder einem expliziten `COLUMNS`.
+Die Bannerbreite stammt aus `COLUMNS`, sofern gesetzt, sonst aus der Konsole unter Linux, macOS und Windows, sonst beträgt sie 80 Spalten. Die Farbfähigkeit stammt aus `NO_COLOR`, `TERM` und `COLORTERM`; fehlt `TERM`, was unter Windows normal ist, werden 16 Farben verwendet. Überschreiben Sie dies mit `--color always`, `--color never` oder einem expliziten `COLUMNS`.
 
 ## Passwort in URI wird abgelehnt
 
@@ -88,11 +88,7 @@ Wenn der Hostname im Zertifikat nicht übereinstimmt, korrigieren Sie den DNS-Na
 
 ## SQL-Server-TLS-Vertrauensanker
 
-Bei SQL Server verwenden die Modi mit Zertifikatsprüfung den Trust Store des
-Betriebssystems, wenn `--tls-ca` nicht angegeben ist. Eine bereitgestellte
-`.pem`- oder `.crt`-Datei muss genau ein CA-Zertifikat enthalten und ersetzt
-diese Stammzertifikate. Der Treiber prüft den Verbindungshostnamen sowohl bei
-`verify-ca` als auch bei `verify-full`.
+Für SQL Server verwenden die Zertifikatsprüfungsmodi die vom Betriebssystem bereitgestellte Vertrauensspeicher, wenn `--tls-ca` weggelassen wird. Eine bereitgestellte `.pem`- oder `.crt`-Datei kann ein oder mehrere PEM CA-Zertifikate enthalten; ein einzelnes `.der`-Zertifikat wird ebenfalls akzeptiert. Die bereitgestellte Datei ersetzt die vorhandenen Stammzertifikate. Der Treiber überprüft den Verbindungshostnamen sowohl in `verify-ca` als auch in `verify-full`.
 
 ## Zustimmung erforderlich
 

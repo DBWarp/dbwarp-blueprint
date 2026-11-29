@@ -5,7 +5,7 @@
 -- The protected raw spool is sanitized locally into the transferable spool.
 -- Both contain real catalogue names and must stay inside your organisation.
 -- Generated from DBWarp Blueprint's Oracle Basic catalogue queries. Do not edit.
--- POSIX cksum: 0627782289
+-- POSIX cksum: 0831893909
 SET ECHO OFF
 SET VERIFY OFF
 SET FEEDBACK OFF
@@ -112,8 +112,8 @@ END IF;
 EXCEPTION
 WHEN OTHERS THEN
 -- ALL_USERS is normally public but may be revoked
--- on hardened estates. In that case the converter proves each
--- owner from the granted floor catalogues instead.
+-- on hardened estates. In that case the converter confirms each
+-- owner from the granted minimum catalogue views instead.
 IF SQLCODE NOT IN (-942, -1031) THEN RAISE; END IF;
 END;
 END;
@@ -121,7 +121,7 @@ END;
 WHENEVER SQLERROR CONTINUE NONE
 SPOOL dbwarp-blueprint-oracle-basic.raw
 COLUMN DBWARP_BP_FRAME FORMAT A32000
-PROMPT DBWARP_BP_RAW|H|2|oracle-26ai|cdcb3edfd176ca1c8862ac97c76d40c230be7fcc0485a39db995f52c085c4edb|72e06cd27aa679682868e8fcff29c45936c90e8e1afb0f3633629773d8a6a0f6|29
+PROMPT DBWARP_BP_RAW|H|2|oracle-26ai|cdcb3edfd176ca1c8862ac97c76d40c230be7fcc0485a39db995f52c085c4edb|834061fc422c06a2658ee64ad88518595e3efd401e4fa75f97f9532bf7dd611e|29
 SELECT 'DBWARP_BP_RAW|C|' || TO_CHAR(ROUND(
 (CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) - DATE '1970-01-01') * 86400000),
 'FM99999999999999999990', 'NLS_NUMERIC_CHARACTERS=''.,''') FROM DUAL;

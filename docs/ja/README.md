@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-logo-dark.png">
-    <img src="../../.github/assets/dbwarp-logo-light.png" alt="DBWarp" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-blueprint-lockup-dark.png">
+    <img src="../../.github/assets/dbwarp-blueprint-lockup-light.png" alt="DBWarp Blueprint" width="420">
   </picture>
 </p>
 
@@ -46,6 +46,8 @@ Blueprint の出力を当社と共有していただければ、DBWarp がデー
 `dbwarp-blueprint`を独自の環境で実行し、DBWarpがデータベースへのアクセス、ダンプ、スキーマ名、または行データを受け取ることなく、移行の規模決定と計画に使用できる、制限付きで匿名化された、レビュー可能な`blueprint.toml`ファイルを作成します。
 
 PostgreSQL、MySQL、または SQL Server に接続してカタログメタデータを読み取り、必要に応じて制限された行サンプルからローカル圧縮率を測定し、プレーンテキストの TOML を書き込みます。入力がライブデータベースではなく、すでに構造化データファイルである場合は、オフラインモードでローカルの Parquet または Avro ファイルからBlueprintを導出することもできます。出力を開いてすべての行をレビューし、共有するかどうかを判断できます。
+
+Oracle Basic カタログの取得は、プレビュー版としてサポートされています。DBA は、データベースホスト上で[取得パック](../../sql/capture/README.md)を実行し、出力されたスプールをオフラインで変換します。必要なデータベースの権限は、[ORACLE_PREVIEW.md](../../sql/grants/ORACLE_PREVIEW.md) に記載されています。
 
 任意で `--deck blueprint.pptx` を指定すると、同じ匿名化Blueprintの PowerPoint サマリーも書き込みます。デッキはライブデータベース実行時に書き込めるほか、レビュー済み TOML ファイルから `--from-toml blueprint.toml --deck blueprint.pptx` を使って後から書き込めます。デッキ作成機能は Rust バイナリに組み込まれており、ネットワーク接続を行いません。
 
@@ -269,15 +271,15 @@ Parquet モードは footer と row-group metadata を読み取ります。Avro 
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -287,10 +289,10 @@ Parquet モードは footer と row-group metadata を読み取ります。Avro 
 Blueprintバンドルを作成できます:
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
-./dbwarp-blueprint --bundle-extract customer-blueprint-bundle/bundle.toml \
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 --out table-042.blueprint.toml
-./dbwarp-blueprint --bundle-pack customer-blueprint-bundle --out customer-blueprint-bundle.packed.toml
+./dbwarp-blueprint --bundle-pack blueprint-bundle --out blueprint-bundle.packed.toml
 ```
 
 マニフェスト構文、構造化ファイルの dataset mode、selector rule については、

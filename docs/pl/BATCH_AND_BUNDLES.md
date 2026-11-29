@@ -14,7 +14,7 @@ Użyj pojedynczego `blueprint.toml`, gdy udostępniasz jedną bazę danych, jede
 Przebieg wsadowy zapisuje katalog:
 
 ```text
-customer-blueprint-bundle/
+blueprint-bundle/
   bundle.toml
   blueprints/
     erp_pg.blueprint.toml
@@ -35,8 +35,8 @@ Aby udostępnić pakiet jako jeden plik, spakuj katalog do jednego, osadzonego p
 
 ```bash
 dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 Postać spakowana osadza każdy podrzędny Blueprint we wpisie jego źródła.
@@ -157,8 +157,8 @@ Najpierw wykonaj przebieg próbny:
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -166,8 +166,8 @@ Uruchom zadanie wsadowe:
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -209,7 +209,7 @@ powodzeniem.
 Wyświetl źródła:
 
 ```bash
-dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 Pierwsze wiersze pokazują `aggregation`, fizyczne `sources`,
@@ -223,7 +223,7 @@ Wyświetl jeden podzbiór źródeł oznaczony tagiem:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-list customer-blueprint-bundle/bundle.toml \
+  --bundle-list blueprint-bundle/bundle.toml \
   --select tag=erp
 ```
 
@@ -231,7 +231,7 @@ Wyodrębnij jedno źródło:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -240,7 +240,7 @@ Wyodrębnij jedną tabelę z jednego źródła:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```

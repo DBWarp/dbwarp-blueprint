@@ -97,8 +97,8 @@ printf '%s' 'DOMAIN\migration_user' > /etc/dbwarp/db.user
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -181,8 +181,7 @@ Tier 2 は、制限された行サンプルをメモリへ読み込み、圧縮�
   --measure-compression --yes \
   --out blueprint.toml \
   --deck blueprint.pptx \
-  --audit-log blueprint.audit.txt \
-  --yes
+  --audit-log blueprint.audit.txt
 ```
 
 または、レビュー後にデータベース接続なしで生成する場合:
@@ -226,9 +225,9 @@ blueprint.toml
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
-less customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
+less blueprint-bundle.packed.toml
 ```
 
 バンドルメタデータには、バッチマニフェストで選択した source id、tag、
@@ -236,6 +235,7 @@ dataset-group id が保持されます。匿名の値を使用し、転送前に
 
 複数のデータベースや、複数のParquetまたはAvroデータセットがある場合、または、特定のソースやテーブルのみを共有したい場合は、[バッチ収集とブループリントバンドル](BATCH_AND_BUNDLES.md) を参照してください。
 
+<a id="review-and-share"></a>
 ### レビューと共有
 
 既定では、レビュー済みの `blueprint.toml` またはパック済みバンドルのみを共有してください。デッキは、内容と機密区分を確認し、組織の方針に従って別途承認した場合に限り添付できます。

@@ -3705,7 +3705,7 @@ fn validate_artifact_kind(kind: &str) -> Result<()> {
 }
 
 /// One engine-neutral vocabulary shared by every artifact kind. Keeping a
-/// single list makes new providers reuse established distinctions instead of
+/// single list makes new engine readers reuse established distinctions instead of
 /// creating near-synonyms that cannot be tightened later.
 fn validate_artifact_subkind(subkind: &str) -> Result<()> {
     validate_token(

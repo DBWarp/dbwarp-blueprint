@@ -13,7 +13,7 @@
 批量运行会写入一个目录：
 
 ```text
-customer-blueprint-bundle/
+blueprint-bundle/
   bundle.toml
   blueprints/
     erp_pg.blueprint.toml
@@ -31,8 +31,8 @@ customer-blueprint-bundle/
 
 ```bash
 dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 打包形式会将每个子 Blueprint 嵌入其来源条目下。它会保留操作员提供的来源 ID、标签、
@@ -143,8 +143,8 @@ dataset_group_complete = true
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -152,8 +152,8 @@ dbwarp-blueprint \
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -179,7 +179,7 @@ dbwarp-blueprint \
 列出源：
 
 ```bash
-dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 开头几行报告 `aggregation`、物理 `sources`、`logical_datasets`、聚合总计和
@@ -191,7 +191,7 @@ dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
 
 ```bash
 dbwarp-blueprint \
-  --bundle-list customer-blueprint-bundle/bundle.toml \
+  --bundle-list blueprint-bundle/bundle.toml \
   --select tag=erp
 ```
 
@@ -199,7 +199,7 @@ dbwarp-blueprint \
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -208,7 +208,7 @@ dbwarp-blueprint \
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```

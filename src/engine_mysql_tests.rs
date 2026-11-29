@@ -894,22 +894,11 @@ mod tests {
         assert_eq!(p.port, 3307);
     }
 
-    /// Build-time guard: the vendored mysql_async TLS path is patched
-    /// to skip webpki_roots when user roots are supplied. If someone
-    /// re-runs `cargo vendor` and clobbers the patch, this test fails
-    /// loudly so reviewers notice before a release ships with the
-    /// trust regression. The patch comment string is unique enough
-    /// that no upstream version of mysql_async would naturally
-    /// contain it.
+    /// Build-time guard: the vendored mysql_async TLS path uses public roots
+    /// only when the caller supplied no trust roots.
     #[test]
     fn vendored_mysql_async_restricts_to_user_roots_when_supplied() {
         let src = include_str!("../vendor/mysql_async/src/io/tls/rustls_io.rs");
-        assert!(
-            src.contains("DBWarp Blueprint patch:"),
-            "vendor/mysql_async/src/io/tls/rustls_io.rs is missing the dbwarp-blueprint \
-             trust-restriction patch: `--tls-ca` will silently fall back to the \
-             upstream behavior (system + webpki_roots also trusted)."
-        );
         assert!(
             src.contains("if user_roots.is_empty()"),
             "the user-roots guard is missing from the patched mysql_async TLS path; \

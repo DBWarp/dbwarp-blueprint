@@ -42,7 +42,7 @@
 默认信任来源因引擎而异：
 
 - 省略 `--tls-ca` 时，PostgreSQL 和 MySQL 使用编译进二进制文件的 Mozilla 根证书。提供 PEM 捆绑包会替换这些根证书。
-- 省略 `--tls-ca` 时，SQL Server 使用操作系统信任存储区。提供的 `.pem` 或 `.crt` 文件必须只包含一个 CA 证书，并替换操作系统根证书。
+- SQL Server 使用操作系统信任库，当 `--tls-ca` 被省略时。提供的 `.pem` 或 `.crt` PEM 集合，或者一个 `.der` 证书，会替换操作系统的根证书。在 PEM 文件中，开头的 UTF-8 字节序标记会被忽略。
 
 SQL Server 驱动在 `verify-ca` 和 `verify-full` 两种模式下都会验证连接主机名；对该引擎而言，`verify-ca` 有意不弱于 `verify-full`。
 

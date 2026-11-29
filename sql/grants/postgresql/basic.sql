@@ -13,9 +13,15 @@
 -- pg_attribute, pg_index, pg_am, pg_constraint, pg_stat_all_tables,
 -- pg_partitioned_table, pg_inherits, pg_table_size(oid),
 -- pg_indexes_size(oid), and the server_version/shared_buffers settings).
--- Every capture also runs a count-only topology probe: pg_is_in_recovery(),
--- Citus presence in pg_extension, a row count from pg_stat_wal_receiver or
--- pg_stat_replication, and pg_dist_* counts only when Citus is installed.
+-- Optional native-type enrichment reads pg_type, pg_depend, and pg_extension.
+-- Separate structural-type enrichment reads pg_type, pg_enum, and domain rows
+-- in pg_constraint. No extra grant is needed; if either optional query cannot
+-- complete, the column inventory and the other query's facts remain available.
+-- Built-in time and timestamp declarations remain available from the mandatory
+-- column read. Every capture also runs a count-only topology probe:
+-- pg_is_in_recovery(), Citus presence in pg_extension, a row count from
+-- pg_stat_wal_receiver or pg_stat_replication, and pg_dist_* counts only when
+-- Citus is installed.
 -- This script grants no access to any user table, view, or sequence, but
 -- pre-existing role memberships or PUBLIC grants can still give the account
 -- more; audit them separately. pg_stats is empty for it, so observed column
@@ -49,10 +55,9 @@
 
 \set ON_ERROR_STOP on
 SELECT current_database() AS database \gset
-SELECT :'password' = 'CHANGE-ME' AS password_unchanged \gset
+SELECT :'password' IN ('', 'CHANGE-ME') AS password_unchanged \gset
 \if :password_unchanged
-  \echo 'ERROR: edit the password line at the top of this file before running it.'
-  \quit
+  DO $$ BEGIN RAISE EXCEPTION 'Set the collector password before running this script'; END $$;
 \endif
 
 SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'role') AS role_missing \gset

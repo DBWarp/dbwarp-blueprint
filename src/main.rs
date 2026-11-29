@@ -1,4 +1,4 @@
-// dbwarp-blueprint: customer-side schema-and-compression Blueprint tool.
+// dbwarp-blueprint: schema-and-compression Blueprint tool.
 //
 // See README.md, SECURITY.md, FORMAT.md, AUDIT.md.
 //
@@ -212,14 +212,14 @@ fn parse_deck_confidentiality(value: &str) -> std::result::Result<DeckConfidenti
   Blueprint local Parquet without database credentials:
     dbwarp-blueprint --from-parquet /data/orders.parquet --out orders.blueprint.toml
 
-  Collect a multi-source customer bundle:
-    dbwarp-blueprint --batch-manifest customer.batch.toml \
-      --out-dir customer-blueprint-bundle --dry-run
-    dbwarp-blueprint --batch-manifest customer.batch.toml \
-      --out-dir customer-blueprint-bundle --yes
+  Collect a multi-source bundle:
+    dbwarp-blueprint --batch-manifest sources.batch.toml \
+      --out-dir blueprint-bundle --dry-run
+    dbwarp-blueprint --batch-manifest sources.batch.toml \
+      --out-dir blueprint-bundle --yes
 
   Extract one source/table from a bundle:
-    dbwarp-blueprint --bundle-extract customer-blueprint-bundle/bundle.toml \
+    dbwarp-blueprint --bundle-extract blueprint-bundle/bundle.toml \
       --select source=erp_pg,table=table-042 --out table-042.blueprint.toml
 
 Notes:
@@ -251,11 +251,11 @@ struct Cli {
     )]
     color: CliColorMode,
 
-    /// Print the DBWarp terminal lockup and exit.
+    /// Print the DBWarp Blueprint logo and exit.
     #[arg(long, hide_short_help = true)]
     banner: bool,
 
-    /// Lockup rendering: auto, half, blocks, ascii, or braille.
+    /// Logo style. Accepted for compatibility; every value draws the same logo.
     #[arg(
         long,
         value_enum,
@@ -326,8 +326,8 @@ struct Cli {
     /// Generated locally from the same in-memory Blueprint that produces --out:
     /// no extra database read, no network, no third-party libraries. Deck bytes
     /// are deterministic for the same Blueprint content and pinned
-    /// --generated-at; live captures also need the same protected customer
-    /// key, source state, and options.
+    /// --generated-at; live captures also need the same anonymization key,
+    /// source state, and options.
     #[arg(long, value_name = "PATH", hide_short_help = true)]
     deck: Option<PathBuf>,
 
@@ -676,7 +676,7 @@ struct Cli {
     )]
     max_wall_secs: u64,
 
-    /// Skip the customer-side RTT probe (5× SELECT 1 after connect).
+    /// Skip the RTT probe (5× SELECT 1 after connect).
     /// By default the probe runs and emits a `[network]` block in the
     /// Blueprint file with `connect_total_ms`, `query_rtt_ms_p50`, and
     /// `query_rtt_ms_p95`.
@@ -780,7 +780,7 @@ struct Cli {
 
     /// Pin the Blueprint file's `generated_at` field to this value (e.g.
     /// `"2026-04-26T00:00:00Z"`). Byte-identical live captures additionally
-    /// require the same protected customer key, source state, options, and
+    /// require the same anonymization key, source state, options, and
     /// producer. Without this flag the current UTC time at run start is used.
     /// Recorded in the audit log when set. This CLI flag is the only way to
     /// pin the timestamp: no environment variable is consulted for that purpose.
@@ -797,8 +797,8 @@ struct Cli {
     #[arg(long, value_name = "MODE", default_value = "verify-full")]
     tls_mode: String,
 
-    /// Path to trusted CA PEM. PostgreSQL/MySQL accept a bundle; SQL Server
-    /// accepts exactly one certificate. The supplied file replaces default roots.
+    /// Path to trusted CA certificates. PostgreSQL/MySQL accept a PEM bundle;
+    /// SQL Server accepts a PEM bundle or one DER certificate. The supplied file replaces default roots.
     #[arg(long, value_name = "PATH")]
     tls_ca: Option<PathBuf>,
 
@@ -827,7 +827,7 @@ struct Cli {
 
     /// Override the loopback-only safety for an explicitly selected remote
     /// TLS policy that does not verify database identity.
-    /// **DO NOT USE IN PRODUCTION.**
+    /// DO NOT USE IN PRODUCTION.
     #[arg(long, hide_short_help = true)]
     i_know_what_im_doing: bool,
 }
@@ -1097,11 +1097,18 @@ fn run_main() -> Result<()> {
             } else {
                 banner::Kind::Help
             };
-            let lockup = banner::render(
-                kind,
-                terminal_style::OutputStream::Stdout,
-                banner::dialect_from_args(&raw_args),
-            );
+            // The logo is for a person at a terminal. Piped or captured help and
+            // version output is text only, so scripts and logs read the version
+            // line directly. --banner still always draws it.
+            let lockup = if terminal_style::is_terminal(terminal_style::OutputStream::Stdout) {
+                banner::render(
+                    kind,
+                    terminal_style::OutputStream::Stdout,
+                    banner::dialect_from_args(&raw_args),
+                )
+            } else {
+                String::new()
+            };
             let rendered =
                 terminal_style::render_help(&plain, terminal_style::OutputStream::Stdout);
             terminal_style::write_stdout(&format!("{lockup}{rendered}"))
@@ -1490,6 +1497,12 @@ fn command_mode(cli: &Cli) -> Result<CommandMode<'_>> {
 }
 
 fn run_with_audit(cli: &Cli, audit: &mut AuditLog) -> Result<()> {
+    if let Some(deck) = &cli.deck {
+        let blueprint = cli.from_toml.as_ref().unwrap_or(&cli.out);
+        if deck_conflicts_with_blueprint(deck, blueprint)? {
+            bail!("DBP1011E The deck and Blueprint must use distinct paths. Next: pass a different output path to --deck.");
+        }
+    }
     let has_oracle_preview_option = cli.acknowledge_oracle_preview
         || cli.oracle_sqlplus.is_some()
         || cli.oracle_network_config_dir.is_some()
@@ -1606,7 +1619,7 @@ fn run_with_audit(cli: &Cli, audit: &mut AuditLog) -> Result<()> {
     };
     if length_fidelity == LengthFidelity::Exact && !cli.yes {
         bail!(
-            "DBP1009E --length-fidelity exact requires --yes because exact sampled lengths may reveal more precise customer statistics. \
+            "DBP1009E --length-fidelity exact requires --yes because exact sampled lengths may reveal more precise source statistics. \
              Next: review the pre-flight contract and re-run with --yes."
         );
     }
@@ -1634,8 +1647,7 @@ fn run_with_audit(cli: &Cli, audit: &mut AuditLog) -> Result<()> {
     // MySQL have their own cloud IAM token paths (AWS RDS IAM, Azure
     // Database for PG/MySQL, GCP Cloud SQL IAM) that use explicit
     // --auth-mode=cloud-token plus exactly one --password-file/-env source.
-    // Entra-token-as-AAD is a SQL Server / tiberius concept
-    // (`AuthMethod::aad_token`) and only applies here.
+    // Microsoft Entra token authentication applies only to SQL Server.
     if (cli.azure_token_file.is_some() || cli.azure_token_env.is_some())
         && !matches!(engine_kind, EngineKind::Mssql)
     {
@@ -1645,8 +1657,8 @@ fn run_with_audit(cli: &Cli, audit: &mut AuditLog) -> Result<()> {
             EngineKind::Mssql => unreachable!(),
         };
         bail!(
-            "DBP1004E --azure-token-file/--azure-token-env is SQL Server only (tiberius \
-             AAD token auth). For {} cloud IAM auth (AWS RDS, Azure Database, \
+            "DBP1004E --azure-token-file/--azure-token-env is SQL Server only (Microsoft \
+             Entra token authentication). For {} cloud IAM auth (AWS RDS, Azure Database, \
              GCP Cloud SQL), use --auth-mode=cloud-token, generate the token \
              externally, and pass it via exactly one --password-file/--password-env source.",
             scheme
@@ -2030,12 +2042,12 @@ fn run_with_audit(cli: &Cli, audit: &mut AuditLog) -> Result<()> {
     // Optional presentation deck, generated locally from the same in-memory
     // Blueprint. No database access, no network, no third-party crate.
     if let Some(deck_path) = &cli.deck {
-        write_deck(
+        write_optional_deck(
             deck_path,
             &blueprint,
             cli.deck_confidentiality.as_ref(),
             audit,
-        )?;
+        );
     }
 
     Ok(())
@@ -2077,6 +2089,12 @@ fn record_sensitive_file_mode_warning(audit: &mut AuditLog, path: &Path, label: 
     if let Some(detail) = secret::sensitive_file_mode_warning(path, label) {
         audit.record_warning("DBP1605W", detail);
     }
+}
+
+fn emit_operator_warning(detail: &str) {
+    let rendered =
+        terminal_style::render_status(&format!("{detail}\n"), terminal_style::OutputStream::Stderr);
+    let _ = terminal_style::write_stderr(&rendered);
 }
 
 fn parse_anonymization_key(bytes: &[u8]) -> Result<[u8; 32]> {

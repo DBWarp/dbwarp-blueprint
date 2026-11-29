@@ -1,7 +1,8 @@
 #![cfg(feature = "rustls-tls")]
 
-use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs1KeyDer};
-use rustls_pemfile::{certs, rsa_private_keys};
+use rustls::pki_types::{
+    pem::PemObject, CertificateDer, PrivateKeyDer, PrivatePkcs1KeyDer,
+};
 
 use std::{borrow::Cow, path::Path};
 
@@ -60,8 +61,8 @@ impl ClientIdentity {
         if std::str::from_utf8(&cert_data).is_err() {
             cert_chain.push(CertificateDer::from(cert_data.into_owned()));
         } else {
-            for cert in certs(&mut &*cert_data) {
-                cert_chain.push(cert?);
+            for cert in CertificateDer::pem_slice_iter(&cert_data) {
+                cert_chain.push(cert.map_err(|error| crate::Error::Other(Box::new(error)))?);
             }
         }
 
@@ -71,8 +72,9 @@ impl ClientIdentity {
             )))
         } else {
             let mut priv_key = None;
-            for key in rsa_private_keys(&mut &*key_data).take(1) {
-                priv_key = Some(PrivateKeyDer::Pkcs1(key?.clone_key()));
+            for key in PrivatePkcs1KeyDer::pem_slice_iter(&key_data).take(1) {
+                let key = key.map_err(|error| crate::Error::Other(Box::new(error)))?;
+                priv_key = Some(PrivateKeyDer::Pkcs1(key));
             }
             priv_key
         };
@@ -81,5 +83,44 @@ impl ClientIdentity {
             cert_chain,
             priv_key.ok_or_else(|| crate::Error::from(crate::DriverError::NoKeyFound))?,
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn pem_identity_keeps_the_existing_rsa_key_contract() {
+        let certificate = b"-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n";
+        let private_key =
+            b"-----BEGIN RSA PRIVATE KEY-----\nBAUG\n-----END RSA PRIVATE KEY-----\n";
+        let identity = ClientIdentity::new(certificate.to_vec().into(), private_key.to_vec().into());
+
+        let (chain, key) = identity.load().await.unwrap();
+        assert_eq!(chain.len(), 1);
+        assert_eq!(chain[0].as_ref(), &[1, 2, 3]);
+        assert!(matches!(key, PrivateKeyDer::Pkcs1(_)));
+        assert_eq!(key.secret_der(), &[4, 5, 6]);
+    }
+
+    #[tokio::test]
+    async fn pem_identity_still_rejects_non_rsa_keys() {
+        let certificate = b"-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n";
+        let private_key = b"-----BEGIN PRIVATE KEY-----\nBAUG\n-----END PRIVATE KEY-----\n";
+        let identity = ClientIdentity::new(certificate.to_vec().into(), private_key.to_vec().into());
+
+        let error = identity.load().await.expect_err("PKCS8 was not previously accepted here");
+        assert!(matches!(error, crate::Error::Driver(crate::DriverError::NoKeyFound)));
+    }
+
+    #[tokio::test]
+    async fn pem_identity_fails_closed_on_malformed_input() {
+        let certificate = b"-----BEGIN CERTIFICATE-----\nnot-base64!\n";
+        let private_key =
+            b"-----BEGIN RSA PRIVATE KEY-----\nBAUG\n-----END RSA PRIVATE KEY-----\n";
+        let identity = ClientIdentity::new(certificate.to_vec().into(), private_key.to_vec().into());
+
+        assert!(identity.load().await.is_err());
     }
 }

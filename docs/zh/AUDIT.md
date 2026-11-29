@@ -33,7 +33,7 @@ Avro 和捆绑包操作不会建立由应用程序发起的网络连接，但网
 | `--password-file PATH` | 如果提供 | 读取一次。DBWarp 所有的 `Secret` 缓冲区会在销毁时归零；驱动程序可能按 SECURITY.md 所述保留自己的副本。在 Unix 上，如果组或其他用户可读，则拒绝。 |
 | `--anonymization-key-file PATH` | 如果提供 | 您持有的 32 字节或 64 个十六进制字符的 HMAC 密钥。在 Unix 上，如果组或其他用户可读，则拒绝。密钥绝不会输出。 |
 | `--azure-token-file PATH` | 如果提供 | SQL Server Entra ID 令牌。读取一次；DBWarp 所有的 `Secret` 缓冲区会在销毁时归零。在 Unix 上，如果组或其他用户可读，则拒绝。 |
-| `--tls-ca PATH` | 如果提供 | 连接时读取的受信任 CA PEM。PostgreSQL/MySQL 接受捆绑包；SQL Server 只接受一个证书。提供的文件会替换引擎的默认根证书。 |
+| `--tls-ca PATH` | 如果提供 | 在连接时读取的受信任的 CA 文件。PostgreSQL/MySQL 接受一个 PEM 捆包；SQL Server 接受一个 PEM 捆包，或者一个 DER 证书，并忽略前导的 UTF-8 字节顺序标记。提供的文件替换了引擎的默认信任根证书。 |
 | `--tls-cert PATH` | 如果提供 | PostgreSQL/MySQL 客户端 TLS 证书（PEM），连接时读取。SQL Server 会以 `DBP1015E` 拒绝。 |
 | `--tls-key PATH` | 如果提供 | PostgreSQL/MySQL 客户端 TLS 密钥（PEM）。在 Unix 上，如果权限模式允许其他用户或同组用户读取，则拒绝。连接时读取；SQL Server 会以 `DBP1015E` 拒绝。 |
 | `--from-toml PATH` | 如果提供 | 现有 dbwarp-blueprint TOML 文件，在本地读取以构建演示文稿，不连接数据库。 |
@@ -42,7 +42,7 @@ Avro 和捆绑包操作不会建立由应用程序发起的网络连接，但网
 | `--batch-manifest PATH` | 如果提供 | 清单以及它引用的每个本地输入、凭据、令牌和 TLS 路径。 |
 | `--bundle-list`, `--bundle-extract`, `--bundle-pack` | 如果提供 | 捆绑包 TOML，以及列出、提取或打包所需的相对路径 Blueprint 文件。 |
 | 控制终端/控制台（类 Unix 系统上的 `/dev/tty`） | 如果未提供密码来源 | 关闭回显的提示。 |
-| （仅构建时）`rust-toolchain.toml`、`Cargo.toml`、`Cargo.lock`、vendored 发布中的 `.dbwarp-source-revision`、`vendor/*`、`vendor-crates/*` | 仅运行 `./build.sh` 时 | 工具链、源出处和标准 Cargo 构建输入 |
+| （仅构建时）`release-toolchain.toml`、`Cargo.toml`、`Cargo.lock`、vendored 发布中的 `.dbwarp-source-revision`、`vendor/*`、`vendor-crates/*` | 仅运行 `./build.sh` 时 | 工具链、源出处和标准 Cargo 构建输入 |
 
 应用程序没有显式路径读取：
 - `~/.pgpass`、`~/.my.cnf`、`~/.aws/credentials`、`~/.azure/credentials`
@@ -79,7 +79,7 @@ Avro 和捆绑包操作不会建立由应用程序发起的网络连接，但网
 平台数据库、TLS、DNS 和集成认证库可能查阅本应用程序级列表之外的自身变量和
 配置。如果策略要求完整的进程和库清单，请使用操作系统级跟踪。
 
-运行 `./build.sh` 时，它会读取 `PINNED_RUST`（覆盖项）、`ALLOW_NETWORK`（选择性启用 rustup-init 下载）、`TARGET`（交叉编译目标），以及标准 cargo / rustup 变量。工具本身在运行时不会读取这些变量。
+当 `./build.sh` 运行时，它会读取 `ALLOW_NETWORK`（可选启用 rustup-init 下载），`TARGET`（用于交叉编译的目标），`DBWARP_BLUEPRINT_FEATURES`（用于启用 Cargo 功能），`DBWARP_BLUEPRINT_OFFLINE`（需要使用随附依赖项进行离线构建），`DBWARP_BLUEPRINT_BUILD_REVISION` 和 `DBWARP_BLUEPRINT_BUILD_DIRTY`（覆盖记录的源版本和工作树状态），`CARGO_TARGET_DIR`（构建好的二进制文件所在的路径），`RUSTFLAGS`（附加了一个路径重映射选项），以及标准的 Cargo/rustup 变量。 这些内容在运行时都不会被该工具本身读取。
 
 ## 每次运行的审计日志
 
@@ -91,7 +91,7 @@ Avro 和捆绑包操作不会建立由应用程序发起的网络连接，但网
 === dbwarp-blueprint audit ===
 build_source_revision: 0123456789abcdef0123456789abcdef01234567
 build_source_dirty:    false
-build_toolchain:     1.94.0 (vendored)
+build_toolchain:     1.99.1
 mode:                tier-1
 started_at_unix_ms:  1745596800000
 outcome:             ok
@@ -205,7 +205,7 @@ trust_assertions:
   - the anonymization key and source identifiers are not written to the Blueprint
   - artifact summary stores bounded counts and external-prerequisite classes; no object identities or definitions
   - artifact output excludes source object names, SQL text, endpoints, credentials, keys, certificates, and binaries
-  - credential entered through the Secret wrapper and its buffer is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
+  - credential entered through a protected input buffer that is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
 
 run_duration_ms:    142
 finished_at_unix_ms: 1745596800142
@@ -234,7 +234,7 @@ MySQL 运行会输出一个特定于模式的 `length policy balanced|strict|exa
   密钥而变化。对于获准的比较，请重复使用受保护的 `--anonymization-key-file` 并固定
   `--generated-at`；计时字段仍会变化。
 
-**信任断言的条件输出。** 只有在实际读取过凭据的运行中，才会输出 "credential entered through the Secret wrapper..." 行。在获取凭据前就中止的失败路径（URI 解析错误、拒绝 URI 内嵌密码、试运行等）有意不输出此行，因为没有对从未获取的凭据作出断言。可通过该行是否存在以及 `auth.password_source` 来判断给定运行是否执行了凭据处理。
+**信任断言的条件输出。** 只有在实际读取过凭据的运行中，才会输出 "credential entered through a protected input buffer..." 行。在获取凭据前就中止的失败路径（URI 解析错误、拒绝 URI 内嵌密码、试运行等）有意不输出此行，因为没有对从未获取的凭据作出断言。可通过该行是否存在以及 `auth.password_source` 来判断给定运行是否执行了凭据处理。
 
 **审计信息会在操作成功和失败时发出，**包括启动后命令行解析失败。 Help/version 退出以及在嵌入式本地化模块加载之前发生的失败不会生成完整的审计信息。 如果工具在执行过程中失败（例如，身份验证被拒绝，网络错误），审计日志仍然会输出到标准错误流（以及如果指定了 `--audit-log PATH`），并且会包含 `outcome: error: <stage>` 信息，这样您始终可以记录在失败之前尝试的内容。 示例失败情况的输出行：
 

@@ -53,9 +53,11 @@ Bytes der Präsentation reproduzierbar.
   seinen `deck_*`-Modulen implementiert. Die `.pptx`-Datei ist eine ZIP-Datei
   aus XML-Teilen, die Sie mit `unzip` prüfen können. Es gibt keine
   PowerPoint-Automatisierung, keinen Rendering-Dienst und keine zusätzliche
-  Abhängigkeit. Die DBWarp-Logobilder und die statischen DM Sans-Schriftarten
-  sind in der Rust-Binärdatei eingebettet und werden als OOXML-media/font-Teile
-  geschrieben; die Generierung liest keinen Laufzeit-Asset-Pfad.
+  Abhängigkeit.
+  Die Logo-Bilder DBWarp Blueprint und DBWarp sowie die statischen
+  Schriftarten DM Sans sind in der Rust-Binärdatei eingebettet und werden als
+  OOXML-Medien-/Schriftartdateien geschrieben; die Generierung liest keinen
+  Laufzeit-Asset-Pfad.
 - **Keine echten Bezeichner und keine Zeilendaten.** Tabellen, Spalten und Indizes erscheinen mit denselben anonymen Platzhaltern wie in der Blueprint-Datei (`table-001`, `col-1`, `idx-1`, `schema-A`). Quellmessungen behalten ihre dokumentierte Genauigkeit; Projektionen werden nur aus bereits im Blueprint vorhandenen Feldern berechnet. Die Präsentation enthält über diese Eingabe hinaus nichts, das speziell Ihre Datenbank betrifft.
 - **Aus festgelegter Eingabe reproduzierbar.** Derselbe geprüfte Blueprint erzeugt für dieselbe ausgewählte Sprache, Vertraulichkeitskennzeichnung und denselben festgeschriebenen Zeitstempel eine byteidentische Datei `.pptx` (feste Reihenfolge der Bestandteile und feste Zeitstempel). Zwei Live-Erfassungen werden dadurch nicht identisch; dafür sind auch derselbe geschützte `--anonymization-key-file`, derselbe Quellzustand und dieselben Erfassungsoptionen erforderlich.
 
@@ -63,7 +65,8 @@ Bytes der Präsentation reproduzierbar.
 
 Die Präsentation passt sich an die Schemagröße an:
 
-- **Titel**: DBWarp-Logo und Tagline, Engine, Version, Quellenart, Tabellenanzahl und Erzeugungszeitstempel.
+- **Titel**: Logo von DBWarp Blueprint und Slogan, Engine, Version, Art der
+  Quelle, Anzahl der Tabellen, Generierungszeitstempel und das DBWarp-Logo.
 - **Executive Summary**: managementgerechte Signale zu Migrationsumfang, Datenkonzentration, Beziehungskomplexität und Prüfevidenz.
 - **Übersicht**: Summen für Tabellen, Zeilen, Datengröße und Indexgröße sowie Anzahl der Spalten, Indizes, Fremdschlüssel und Schemata.
 - **Kleine Schemata** (wenige Tabellen): ein größenproportionales Feld je Tabelle (Zeilen, Bytes, Spaltentypen, Indizes) und ein Fremdschlüsseldiagramm.
@@ -85,4 +88,4 @@ unzip -l blueprint.pptx           # list parts
 unzip -p blueprint.pptx ppt/slides/slide1.xml   # read a slide as plain XML
 ```
 
-Öffnen Sie es in PowerPoint, LibreOffice Impress oder Google Slides. Der Präsentationsersteller ist [`src/deck.rs`](../../src/deck.rs) und ist in das Rust-Binärprogramm integriert. Es gibt kein separates Werkzeug zum Erstellen der Präsentation, das installiert oder geprüft werden muss.
+Öffnen Sie es in PowerPoint, LibreOffice Impress oder Google Slides. Der Deck-Writer ist [`src/deck.rs`](../../src/deck.rs) und seine `deck_*`-Module, die in die Rust-Binärdatei integriert sind. Es gibt kein separates Deck-Writing-Tool, das installiert oder geprüft werden muss.

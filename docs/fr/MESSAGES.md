@@ -49,7 +49,7 @@ Le code est stable et indépendant de la langue. Son résumé, sa cause et l'act
 | `DBP1006E` | L'échantillonnage de fichiers structurés est demandé sans `--yes` explicite. |
 | `DBP1007E` | Mode de fidélité de longueur explicite demandé pour un moteur qui ne le prend pas en charge. |
 | `DBP1008E` | `--preserve-exact-lengths` est en conflit avec le respect strict de la longueur. |
-| `DBP1009E` | La fidélité exacte des longueurs échantillonnées est demandée sans `--yes` explicite. |
+| `DBP1009E` | La fidélité exacte des longueurs échantillonnées peut révéler des statistiques source plus précises et nécessite un `--yes` explicite. |
 | `DBP1010E` | Le catalogue de localisation intégré est incomplet ou incohérent. |
 | `DBP1011E` | Les arguments de la ligne de commande ne sont pas valides. |
 | `DBP1012E` | Une URI de connexion à une base de données prise en charge est mal formée. |
@@ -93,7 +93,7 @@ Le code est stable et indépendant de la langue. Son résumé, sa cause et l'act
 | `DBP1410W` | Un catalogue d'artefacts facultatif était indisponible ; la complétude est donc explicitement réduite. |
 | `DBP1411W` | Les preuves de topologie sont indisponibles ; le déploiement et le rôle local restent inconnus. |
 | `DBP1412W` | Une disposition distribuée ou shardée a été détectée, sans dimensionnement agrégé complet. |
-| `DBP1413W` | La couverture des tables, lignes ou octets est incomplète ou inconnue. |
+| `DBP1413W` | La couverture des tables, des lignes ou des octets du jeu de données est incomplète ou inconnue ; les totaux ne doivent pas être traités comme le jeu de données complet. |
 | `DBP1414W` | La relation de source du bundle est inconnue ; le calcul entre sources est dangereux. |
 | `DBP1415W` | Les réplicas déclarés divergent ; un représentant déterministe est conservé sans moyenne. |
 | `DBP1416W` | Un groupe de shards est incomplet et ne contribue à aucun total agrégé. |
@@ -108,14 +108,16 @@ Le code est stable et indépendant de la langue. Son résumé, sa cause et l'act
 | `DBP1425W` | SQL Server a signalé un filtre de sécurité des lignes actif ; l’échantillonnage de niveau 2 a été délibérément ignoré au lieu de mesurer un sous-ensemble filtré. |
 | `DBP1426E` | La capture de base Oracle a échoué pendant la configuration, le démarrage de SQL*Plus, la résolution du propriétaire, la capture ou le mappage. |
 | `DBP1427W` | La provenance de la version du client Oracle SQL*Plus n’a pas pu être entièrement attestée ; la capture s’est poursuivie avec une limitation explicite. |
-| `DBP1428W` | Oracle Basic s'est arrêté avant que toutes les requêtes de catalogue prévues ne soient terminées ; les tables, colonnes, lignes et tailles déjà lues ont été conservées, et le Blueprint est marqué comme incomplet. |
-| `DBP1429W` | Oracle Basic a conservé ses données de base concernant les tables, les colonnes, les lignes et la taille, tandis qu'une ou plusieurs requêtes supplémentaires du catalogue n'étaient pas disponibles. |
+| `DBP1428W` | Oracle Basic s'est arrêté avant que toutes les requêtes de catalogue prévues ne soient terminées. Seules les données du catalogue lues avant l'arrêt sont disponibles ; les données requises sont vérifiées séparément avant qu'un Blueprint ne soit écrit. |
+| `DBP1429W` | Une ou plusieurs requêtes facultatives du catalogue Oracle Basic n’étaient pas disponibles. Cela n’empêche pas à lui seul l’écriture d’un Blueprint ; les données de catalogue requises sont vérifiées séparément. |
 | `DBP1430W` | Oracle Basic a publié son Blueprint, mais n'a pas pu écrire le fichier de flux hors ligne optionnel. |
+| `DBP1431W` | Un ou plusieurs propriétaires Oracle ont été omis car les données du catalogue de table ou de colonne requises n'étaient pas disponibles. L'avertissement indique le nombre d'éléments omis ; les autres propriétaires lisibles restent dans Blueprint. |
 | `DBP1501E` | La limite de capture du fichier structuré a échoué. |
 | `DBP1502E` | La sortie du Blueprint ou du bundle a échoué. |
 | `DBP1503E` | La génération de la présentation PowerPoint a échoué. |
 | `DBP1504W` | Le journal d'audit n'a pas pu être écrit. |
 | `DBP1505E` | Le flux hors ligne de base Oracle a échoué lors de la validation de ses permissions de fichier, de sa limite de taille, de sa somme de contrôle, de son ensemble de requêtes ou de sa structure de catalogue. |
+| `DBP1506W` | Le Blueprint a été écrit, mais sa présentation PowerPoint facultative n’a pas pu être créée ou écrite. L’avertissement indique le chemin de la présentation et inclut l’erreur sous-jacente. |
 | `DBP1601E` | L'acquisition des informations d'identification a échoué. |
 | `DBP1602E` | La configuration TLS a échoué. |
 | `DBP1603E` | L'acquisition du nom d'utilisateur de la base de données a échoué. |

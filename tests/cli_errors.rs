@@ -1058,3 +1058,48 @@ fn oracle_optional_stream_failure_warning_is_stable_and_identifier_safe() {
     assert!(!warning.contains("error.to_string()"));
     assert!(include_str!("../docs/MESSAGES.md").contains("`DBP1430W`"));
 }
+
+#[test]
+fn deck_collision_preserves_input_and_rejects_planned_output() {
+    let dir = temp_dir("deck-collision");
+    let blueprint = dir.join("capture.toml");
+    let alias = dir.join("sub").join("..").join("capture.toml");
+    fs::create_dir(dir.join("sub")).unwrap();
+    let bytes = include_bytes!("../samples/postgresql-v6-catalog.toml");
+    fs::write(&blueprint, bytes).unwrap();
+    let stderr = run_refs(&[
+        "--from-toml",
+        blueprint.to_str().unwrap(),
+        "--deck",
+        alias.to_str().unwrap(),
+    ]);
+    assert_eq!(first_message_code(&stderr), Some("DBP1011E"));
+    assert_eq!(fs::read(&blueprint).unwrap(), bytes);
+    let output = dir.join("new").join("capture.toml");
+    let stderr = run_refs(&[
+        "--connect",
+        "postgresql://localhost/db",
+        "--dry-run",
+        "--out",
+        output.to_str().unwrap(),
+        "--deck",
+        output.to_str().unwrap(),
+    ]);
+    assert_eq!(first_message_code(&stderr), Some("DBP1011E"));
+    assert!(!output.exists());
+    #[cfg(windows)]
+    {
+        let case_alias = output.with_file_name("CAPTURE.TOML");
+        let stderr = run_refs(&[
+            "--connect",
+            "postgresql://localhost/db",
+            "--dry-run",
+            "--out",
+            output.to_str().unwrap(),
+            "--deck",
+            case_alias.to_str().unwrap(),
+        ]);
+        assert_eq!(first_message_code(&stderr), Some("DBP1011E"));
+        assert!(!output.exists());
+    }
+}

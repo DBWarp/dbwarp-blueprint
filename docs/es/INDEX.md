@@ -15,6 +15,7 @@ Empiece por:
 - [Recopilación por lotes y paquetes Blueprint](BATCH_AND_BUNDLES.md)
 - [Inventario de artefactos no tabulares](ARTIFACT_INVENTORY.md)
 - [Permisos de base de datos y scripts de concesión](../../sql/grants/README.md)
+- [Permisos para la captura preliminar del catálogo de Oracle Basic](../../sql/grants/ORACLE_PREVIEW.md)
 
 Referencias principales:
 

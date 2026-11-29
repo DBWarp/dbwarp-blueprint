@@ -6,14 +6,14 @@
 //! supplies raw execution; this module owns the normalized result interface,
 //! query execution boundary, deadline accounting, cancellation semantics, and
 //! degradation rules - every catalog failure is retained per owner/family so
-//! the mapper can apply the named Blueprint floor after all readable owners
+//! the collector can verify the required Blueprint data after all readable owners
 //! have run, and
 //! an option-owned view's absence is attributed to its component rather
 //! than reported as a version gap or a failure.
 //!
 //! Definition transience is enforced here, not merely documented: below
 //! analyzed detail the definition-bearing queries are never issued, so no
-//! source text crosses the boundary that the mapper would then have to
+//! source text crosses the boundary that the collector would then have to
 //! discard. Their kinds stay inventoried through the object listing; the
 //! skip is recorded, never silent.
 
@@ -31,7 +31,7 @@ use std::collections::BTreeSet;
 
 /// Typed scalar as the adapter observed it, lexically preserved. The mapper
 /// owns interpretation; this boundary owns only shape and bounds. Text from
-/// definition-bearing queries is source material - the mapper must analyze
+/// definition-bearing queries is source material - the collector must analyze
 /// transiently and discard, matching the audit's trust assertion.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OracleValue {
@@ -86,6 +86,21 @@ pub enum OracleQueryFailure {
     Malformed,
 }
 
+impl OracleQueryFailure {
+    pub(crate) fn token(self) -> &'static str {
+        match self {
+            Self::PermissionDenied => "permission-denied",
+            Self::ObjectAbsent => "object-absent",
+            Self::DatabaseError => "database-error",
+            Self::TransportLimitExceeded => "transport-limit-exceeded",
+            Self::TransientValueLimitExceeded => "transient-value-limit-exceeded",
+            Self::Timeout => "timeout",
+            Self::SessionLost => "session-lost",
+            Self::Malformed => "malformed-result",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OracleQueryStatus {
     Executed {
@@ -128,7 +143,7 @@ pub struct OracleQueryOutcome {
 pub enum OracleCaptureAbort {
     /// A floor-family failure recorded as a capture-wide reason. Sessions
     /// retain that failure on its owner/query outcome so another readable
-    /// owner can still satisfy the floor; the mapper treats this as truncation
+    /// owner can still supply the required data; the collector treats this as truncation
     /// rather than a hard refusal.
     CoreInventoryUnavailable,
     /// Owner selection was not resolved to at least one native catalog value.
@@ -148,6 +163,24 @@ pub enum OracleCaptureAbort {
     /// The negotiation promised server-confirmed cancellation and the
     /// adapter could not confirm it.
     UnconfirmedCancellation,
+}
+
+impl OracleCaptureAbort {
+    pub(crate) fn token(self) -> &'static str {
+        match self {
+            Self::CoreInventoryUnavailable => "core-inventory-unavailable",
+            Self::OwnerScopeUnavailable => "owner-scope-unavailable",
+            Self::NoLiveSession => "no-live-session",
+            Self::RowLimitExceeded => "row-limit-exceeded",
+            Self::ByteLimitExceeded => "byte-limit-exceeded",
+            Self::TransientValueLimitExceeded => "transient-value-limit-exceeded",
+            Self::LobLimitExceeded => "lob-limit-exceeded",
+            Self::DeadlineExceeded => "deadline-exceeded",
+            Self::SessionLost => "session-lost",
+            Self::AdapterContractViolated => "adapter-contract-violated",
+            Self::UnconfirmedCancellation => "unconfirmed-cancellation",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

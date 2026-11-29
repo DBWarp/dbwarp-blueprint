@@ -22,6 +22,7 @@ Zacznij tutaj:
 - [Zbieranie wsadowe i pakiety Blueprintów](BATCH_AND_BUNDLES.md)
 - [Inwentarz artefaktów innych niż tabele](ARTIFACT_INVENTORY.md)
 - [Uprawnienia bazy danych i skrypty nadawania](../../sql/grants/README.md)
+- [Uprawnienia do przechwytywania katalogu Oracle Basic w wersji zapoznawczej](../../sql/grants/ORACLE_PREVIEW.md)
 
 Podstawowe materiały referencyjne:
 

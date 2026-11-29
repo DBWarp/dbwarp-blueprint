@@ -15,7 +15,7 @@ Report suspected vulnerabilities privately using the route in
   source is self-managed or managed.
 - Command options with credentials, endpoints, paths and identifying selectors
   removed or replaced by clearly marked examples.
-- The `DBP` diagnostic code, expected behavior and actual behavior.
+- The `DBP` diagnostic code, expected behaviour and actual behavior.
 - A small synthetic reproduction when possible.
 
 Do not upload production data, credentials or an unreviewed audit, bundle,
@@ -27,8 +27,9 @@ minimum safe description, and review each attachment before sharing it.
 
 [STATUS.md](STATUS.md) describes capabilities and the supported database versions.
 [BUILD.md](BUILD.md) describes platform and authentication-specific build
-requirements. Rust is pinned to the exact version in `rust-toolchain.toml`;
-other toolchains have not necessarily been tested.
+requirements. Source builds accept an installed Rust compiler at or above
+`rust-version` in `Cargo.toml`. Release builds use the exact compiler in
+`release-toolchain.toml` and record it in `PROVENANCE.json`.
 
 Managed-service permission guidance is not a claim that every service or
 configuration has been tested. Use the matching

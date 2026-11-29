@@ -1,7 +1,7 @@
 //! Offline PowerPoint (.pptx) deck writer for a `BlueprintFile`.
 //!
 //! Authors the OOXML directly: no third-party crate, no network, and no
-//! runtime asset lookup. The DBWarp logos and static DM Sans faces
+//! runtime asset lookup. The Blueprint and DBWarp logos and static DM Sans faces
 //! are embedded as package parts so PowerPoint renders the intended fonts
 //! without requiring a local font install. Deterministic: the same `BlueprintFile` + pinned
 //! `generated_at` produces byte-identical output. Adaptive: management summary
@@ -32,16 +32,27 @@ const PR: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
 const XMLDECL: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n";
 
 // --- brand assets and palette ----------------------------------------------
-const LOGO_DARK_PNG: &[u8] = include_bytes!("../assets/brand/dbwarp-logo-dark.png");
-const LOGO_LIGHT_PNG: &[u8] = include_bytes!("../assets/brand/dbwarp-logo-light.png");
+// The Blueprint lockups are pre-rendered brand artwork, embedded unchanged.
+const BLUEPRINT_LOCKUP_DARK_PNG: &[u8] =
+    include_bytes!("../assets/brand/dbwarp-blueprint-lockup-dark.png");
+const BLUEPRINT_FOOTER_DARK_PNG: &[u8] =
+    include_bytes!("../assets/brand/dbwarp-blueprint-lockup-footer-dark.png");
+const BLUEPRINT_FOOTER_LIGHT_PNG: &[u8] =
+    include_bytes!("../assets/brand/dbwarp-blueprint-lockup-footer-light.png");
 const LOGO_DARK_SMALL_PNG: &[u8] = include_bytes!("../assets/brand/dbwarp-logo-dark-small.png");
-const LOGO_LIGHT_SMALL_PNG: &[u8] = include_bytes!("../assets/brand/dbwarp-logo-light-small.png");
-const LOGO_DARK_REL: &str = "rId2";
-const LOGO_LIGHT_REL: &str = "rId3";
+const BLUEPRINT_LOCKUP_DARK_REL: &str = "rId2";
+const BLUEPRINT_FOOTER_DARK_REL: &str = "rId3";
 const LOGO_DARK_SMALL_REL: &str = "rId4";
-const LOGO_LIGHT_SMALL_REL: &str = "rId5";
-const LOGO_ASPECT: f64 = 268.0 / 64.0;
-const LOGO_SMALL_MAX_H: f64 = 0.5;
+const BLUEPRINT_FOOTER_LIGHT_REL: &str = "rId5";
+const BLUEPRINT_LOCKUP_ASPECT: f64 = 1337.0 / 352.0;
+
+// Title slide. The lockup's ink is 0.75in tall and sits high enough to leave the tagline its gap.
+// The DBWarp logo goes bottom right, 1.35 times the footer logo, on the right margin and centred
+// on the footer line.
+const TITLE_LOCKUP_X: f64 = 0.846;
+const TITLE_LOCKUP_Y: f64 = 0.96;
+const TITLE_LOCKUP_H: f64 = 1.015;
+const TITLE_COMPANY_LOGO_SCALE: f64 = 1.35;
 
 struct EmbeddedFontFace {
     role: &'static str,
@@ -102,6 +113,8 @@ const PGLT: &str = "E7EEF5";
 const GREEN_BG: &str = "ECFDF6";
 const GREEN_LN: &str = "A7F3D0";
 const CYAN_LT: &str = "99F6E4";
+// Blueprint's own blue, on the title slide only; every other slide keeps the company teal.
+const SKY: &str = "38BDF8";
 const TABLE_SIZE_BAR: &str = CYANDK;
 const TABLE_SIZE_TRACK: &str = GREEN_BG;
 const DM_SANS: &str = "DM Sans";
@@ -126,6 +139,8 @@ const OVERVIEW_METRIC_NOTE_Y: f64 = 4.93;
 // Footer geometry follows the DBWarp slide template.
 // The content slides use a five-part footer: rule, small logo, optional
 // classification, bare centred page number, and right-aligned DBWarp.com.
+// FOOTER_LOGO_* is the frame for the DBWarp small logo (804 x 192 px). The title slide places that
+// logo from it; the content slides carry the Blueprint footer lockup.
 const FOOTER_X: f64 = 0.7;
 const FOOTER_RULE_Y: f64 = 6.883;
 const FOOTER_RULE_W: f64 = 11.93;
@@ -134,9 +149,26 @@ const FOOTER_LOGO_W: f64 = 0.84;
 const FOOTER_LOGO_H: f64 = 0.20;
 const FOOTER_TEXT_Y: f64 = 6.90;
 const FOOTER_TEXT_H: f64 = 0.26;
-const FOOTER_LOGO_INK_R: f64 = 1.462;
-const FOOTER_NOTE_X: f64 = 1.771;
-const FOOTER_NOTE_W: f64 = 4.20;
+const FOOTER_LONG_LABEL_H: f64 = 0.36;
+
+// The Blueprint footer lockup (dbwarp-blueprint-lockup-footer-*, 1128 x 156 px) is pre-rendered
+// brand artwork, embedded unchanged. Its cap band (rows 40 to 116) matches the DBWarp small logo's
+// cap height and centre (rows 50 to 147 of 192 in its frame), and its ink starts at the small
+// logo's ink column (column 18 here, column 20 there). Both variants share the frame.
+const FOOTER_SMALL_LOGO_PX: f64 = FOOTER_LOGO_H / 192.0;
+const FOOTER_LOCKUP_PX: f64 = (147.0 - 50.0) * FOOTER_SMALL_LOGO_PX / (116.0 - 40.0);
+const FOOTER_LOCKUP_X: f64 = FOOTER_X + 20.0 * FOOTER_SMALL_LOGO_PX - 18.0 * FOOTER_LOCKUP_PX;
+const FOOTER_SMALL_LOGO_CAP_MID: f64 = FOOTER_LOGO_Y + (50.0 + 147.0) / 2.0 * FOOTER_SMALL_LOGO_PX;
+const FOOTER_LOCKUP_Y: f64 = FOOTER_SMALL_LOGO_CAP_MID - (40.0 + 116.0) / 2.0 * FOOTER_LOCKUP_PX;
+const FOOTER_LOCKUP_W: f64 = 1128.0 * FOOTER_LOCKUP_PX;
+const FOOTER_LOCKUP_H: f64 = 156.0 * FOOTER_LOCKUP_PX;
+
+// The optional classification keeps the template's spacing after the logo: a centred separator in
+// the 0.309in after the logo's ink, then the note, which still ends at 5.971in. The wider lockup
+// moves both right, so the note is narrower by the same amount.
+const FOOTER_LOGO_INK_R: f64 = FOOTER_LOCKUP_X + 1103.0 * FOOTER_LOCKUP_PX;
+const FOOTER_NOTE_X: f64 = FOOTER_LOGO_INK_R + (1.771 - 1.462);
+const FOOTER_NOTE_W: f64 = 1.771 + 4.20 - FOOTER_NOTE_X;
 const FOOTER_PAGE_X: f64 = 6.415;
 const FOOTER_PAGE_W: f64 = 0.50;
 const FOOTER_URL_X: f64 = 10.58;
@@ -495,20 +527,20 @@ pub(crate) fn build_pptx_with_confidentiality(
         notes_master_rels().into_bytes(),
     ));
     parts.push((
-        "ppt/media/dbwarp-logo-dark.png".into(),
-        LOGO_DARK_PNG.to_vec(),
+        "ppt/media/dbwarp-blueprint-lockup-dark.png".into(),
+        BLUEPRINT_LOCKUP_DARK_PNG.to_vec(),
     ));
     parts.push((
-        "ppt/media/dbwarp-logo-light.png".into(),
-        LOGO_LIGHT_PNG.to_vec(),
+        "ppt/media/dbwarp-blueprint-lockup-footer-dark.png".into(),
+        BLUEPRINT_FOOTER_DARK_PNG.to_vec(),
     ));
     parts.push((
         "ppt/media/dbwarp-logo-dark-small.png".into(),
         LOGO_DARK_SMALL_PNG.to_vec(),
     ));
     parts.push((
-        "ppt/media/dbwarp-logo-light-small.png".into(),
-        LOGO_LIGHT_SMALL_PNG.to_vec(),
+        "ppt/media/dbwarp-blueprint-lockup-footer-light.png".into(),
+        BLUEPRINT_FOOTER_LIGHT_PNG.to_vec(),
     ));
     for font in EMBEDDED_FONTS {
         parts.push((font.part.into(), eot_font_data(font.ttf)));

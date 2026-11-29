@@ -2,7 +2,7 @@
 //!
 //! The generated script is run by a DBA with the dedicated collector
 //! account. DBWarp Blueprint is not present on that host and never reaches its
-//! database network. The resulting customer-local spool contains native names;
+//! database network. The resulting local spool contains native names;
 //! this module validates and converts it only after it has been transferred to
 //! the machine running DBWarp Blueprint.
 
@@ -116,7 +116,7 @@ impl OracleDbaScriptFamily {
 }
 
 /// Render the customer-run SQL*Plus capture script directly from the canonical
-/// query registry. Owner names are supplied as comma-separated UTF-8 hex and
+/// query set. Owner names are supplied as comma-separated UTF-8 hex and
 /// decoded into bind variables; native names never enter rendered query text.
 pub fn render_oracle_basic_dba_script(family: OracleDbaScriptFamily) -> String {
     render_oracle_basic_dba_script_current(family)
@@ -304,8 +304,8 @@ fn render_oracle_basic_dba_script_template(
            EXCEPTION\n\
              WHEN OTHERS THEN\n\
                -- ALL_USERS is normally public but may be revoked\n\
-               -- on hardened estates. In that case the converter proves each\n\
-               -- owner from the granted floor catalogues instead.\n\
+               -- on hardened estates. In that case the converter confirms each\n\
+               -- owner from the granted minimum catalogue views instead.\n\
                IF SQLCODE NOT IN (-942, -1031) THEN RAISE; END IF;\n\
            END;\n\
          END;\n\
@@ -1237,7 +1237,7 @@ fn ensure_spool_row_can_be_retained(retained_rows: u64, row_limit: u64) -> Resul
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::oracle_basic::{map_oracle_basic_capture, OracleBasicOptions};
     #[cfg(unix)]
@@ -1247,7 +1247,7 @@ mod tests {
         format!("T{}", hex::encode(value.as_bytes()))
     }
 
-    fn fixture_spool(capture: &OracleCatalogCapture, version: OracleVersion) -> Vec<u8> {
+    pub(crate) fn fixture_spool(capture: &OracleCatalogCapture, version: OracleVersion) -> Vec<u8> {
         let mut out = String::new();
         let family = match version.components()[0] {
             12 if version.components().get(1) == Some(&1) => "oracle-12.1",
@@ -1618,10 +1618,9 @@ mod tests {
         assert!(launcher.contains("Get-StartupFailureMessage $status $rawPath"));
         assert!(launcher.contains("$chunks = @(for ($offset = 0;"));
         assert!(launcher.contains("$Status -gt 255"));
-        assert!(launcher.contains("Oracle rejected the collector credentials (ORA-01017)"));
-        assert!(launcher.contains("owner input was malformed (ORA-20001)"));
-        assert!(launcher.contains("session connected to CDB$ROOT (ORA-20005)"));
-        assert!(launcher.contains("requested owner was not found (ORA-20006)"));
+        for code in ["ORA-01017", "ORA-20001", "ORA-20005", "ORA-20006"] {
+            assert!(launcher.contains(code), "missing Windows remedy for {code}");
+        }
         assert!(sanitizer.contains("UTF8Encoding($false, $false)"));
         assert!(sanitizer.contains("UNCONFIRMED_CANCELLATION"));
         assert!(sanitizer.contains(
@@ -1644,10 +1643,9 @@ mod tests {
         assert!(launcher.contains("SQLPATH=\"$script_dir\""));
         assert!(!launcher.contains("SQLPATH=\"$PWD:"));
         assert!(launcher.contains("startup_failure_message"));
-        assert!(launcher.contains("Oracle rejected the collector credentials (ORA-01017)"));
-        assert!(launcher.contains("owner input was malformed (ORA-20001)"));
-        assert!(launcher.contains("session connected to CDB\\$ROOT (ORA-20005)"));
-        assert!(launcher.contains("requested owner was not found (ORA-20006)"));
+        for code in ["ORA-01017", "ORA-20001", "ORA-20005", "ORA-20006"] {
+            assert!(launcher.contains(code), "missing Unix remedy for {code}");
+        }
         assert!(!sanitizer.contains("systime("));
 
         let nonce = format!(

@@ -24,7 +24,7 @@
 
 ## 受支持的配置
 
-[STATUS.md](../../STATUS.md) 描述了功能以及支持的数据库版本。 [BUILD.md](BUILD.md) 描述了平台和身份验证相关的构建要求。 Rust 被固定到 `rust-toolchain.toml` 中的确切版本； 其他工具链可能尚未经过测试。
+[STATUS.md](../../STATUS.md) 说明功能和支持的数据库版本。[BUILD.md](BUILD.md) 说明平台和身份验证相关的构建要求。源代码构建可使用已安装的 Rust 编译器，其版本须等于或高于 `Cargo.toml` 中 `rust-version` 指定的最低版本。发布构建使用 `release-toolchain.toml` 中指定的确切编译器，并将其记录在 `PROVENANCE.json` 中。
 
 托管服务权限指南并非意味着所有服务或配置都经过了测试。请使用相应的[权限要求](../../sql/grants/DATABASE_PERMISSIONS.md)，并在生产环境中使用之前，测试具体的配置。
 

@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-logo-dark.png">
-    <img src="../../.github/assets/dbwarp-logo-light.png" alt="DBWarp" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-blueprint-lockup-dark.png">
+    <img src="../../.github/assets/dbwarp-blueprint-lockup-light.png" alt="DBWarp Blueprint" width="420">
   </picture>
 </p>
 
@@ -44,6 +44,8 @@ Najważniejsza jest odległość. Im dalej muszą zostać przesłane dane, tym w
 `dbwarp-blueprint` jest działającym po stronie klienta kolektorem Blueprint dla DBWarp. Uruchamia się go we własnym środowisku klienta, aby utworzyć ograniczony, zanonimizowany i możliwy do przeglądu plik `blueprint.toml`, którego DBWarp może użyć do wymiarowania migracji, generowania syntetycznych zestawów danych i planowania wstępnego bez otrzymywania dostępu do bazy danych, zrzutów, nazw schematów ani danych wierszy.
 
 Narzędzie łączy się z PostgreSQL, MySQL lub SQL Server, odczytuje metadane katalogu, opcjonalnie mierzy lokalną kompresję na podstawie ograniczonej próbki wierszy i zapisuje TOML w zwykłym tekście. Może również wyprowadzić Blueprint z lokalnych plików Parquet lub Avro w trybie offline, gdy dane wejściowe są już plikiem strukturalnym, a nie bazą danych na żywo. Możesz otworzyć dane wyjściowe, przejrzeć każdy wiersz i zdecydować, czy je udostępnić.
+
+Przechwytywanie katalogu Oracle Basic jest obsługiwane jako wersja zapoznawcza: DBA uruchamia [pakiet przechwytywania](../../sql/capture/README.md) na hoście bazy danych, a spool jest konwertowany w trybie offline. Uprawnienia bazy danych są opisane w [ORACLE_PREVIEW.md](../../sql/grants/ORACLE_PREVIEW.md).
 
 Opcjonalnie `--deck blueprint.pptx` zapisuje również podsumowanie PowerPoint tego samego zanonimizowanego Blueprint. Prezentację można zapisać podczas pracy z bazą danych na żywo albo później ze sprawdzonego pliku TOML za pomocą `--from-toml blueprint.toml --deck blueprint.pptx`. Mechanizm tworzenia prezentacji jest wbudowany w plik binarny Rust i nie nawiązuje połączeń sieciowych.
 
@@ -276,15 +278,15 @@ Dla wielu baz danych, wielu tables/datasets lub w celu przeglądu całej infrast
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -294,10 +296,10 @@ nie przekazuj całego katalogu roboczego. Możesz wyświetlić lub wyodrębnić 
 zawartość albo utworzyć oddzielnie sprawdzony, spakowany pakiet Blueprint:
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
-./dbwarp-blueprint --bundle-extract customer-blueprint-bundle/bundle.toml \
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 --out table-042.blueprint.toml
-./dbwarp-blueprint --bundle-pack customer-blueprint-bundle --out customer-blueprint-bundle.packed.toml
+./dbwarp-blueprint --bundle-pack blueprint-bundle --out blueprint-bundle.packed.toml
 ```
 
 Składnia manifestu, tryby zestawów plików strukturalnych i zasady selektorów są

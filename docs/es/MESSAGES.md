@@ -49,7 +49,7 @@ El código es estable y no depende de un lenguaje específico. Su resumen, causa
 | `DBP1006E` | Se solicitó muestreo de compresión de archivos estructurados sin `--yes` explícito. |
 | `DBP1007E` | Se solicitó el modo de fidelidad de longitud explícita para un motor que no lo admite. |
 | `DBP1008E` | `--preserve-exact-lengths` entra en conflicto con la fidelidad estricta de la longitud. |
-| `DBP1009E` | Se solicitó fidelidad exacta de longitudes muestreadas sin `--yes` explícito. |
+| `DBP1009E` | La fidelidad exacta de las longitudes muestreadas puede revelar estadísticas de origen más precisas y requiere un `--yes` explícito. |
 | `DBP1010E` | El catálogo de localización integrado está incompleto o es incoherente. |
 | `DBP1011E` | Los argumentos de línea de comandos no son válidos. |
 | `DBP1012E` | Una URI de conexión de base de datos admitida tiene un formato incorrecto. |
@@ -93,7 +93,7 @@ El código es estable y no depende de un lenguaje específico. Su resumen, causa
 | `DBP1410W` | Un catálogo de artefactos opcional no estaba disponible, por lo que se reduce explícitamente la integridad. |
 | `DBP1411W` | La evidencia de topología no está disponible; el despliegue y el rol local siguen desconocidos. |
 | `DBP1412W` | Se detectó un diseño distribuido o fragmentado, pero no había dimensionamiento agregado completo. |
-| `DBP1413W` | La cobertura de tablas, filas o bytes es incompleta o desconocida. |
+| `DBP1413W` | La cobertura de tablas, filas o bytes del conjunto de datos está incompleta o es desconocida; los totales no deben tratarse como el conjunto de datos completo. |
 | `DBP1414W` | La relación de la fuente del paquete es desconocida; la aritmética entre fuentes no es segura. |
 | `DBP1415W` | Las réplicas declaradas no coinciden; se conservó un representante determinista sin promediar. |
 | `DBP1416W` | Un grupo de fragmentos está incompleto y no aporta totales agregados. |
@@ -108,14 +108,16 @@ El código es estable y no depende de un lenguaje específico. Su resumen, causa
 | `DBP1425W` | SQL Server informó de un filtro de seguridad de filas activo; se omitió deliberadamente el muestreo de nivel 2 en lugar de medir un subconjunto filtrado. |
 | `DBP1426E` | La captura básica de Oracle falló durante la configuración, el inicio de SQL*Plus, la resolución del propietario, la captura o el mapeo. |
 | `DBP1427W` | No se pudo acreditar por completo la procedencia de la versión del cliente Oracle SQL*Plus; la captura continuó con una limitación explícita. |
-| `DBP1428W` | Oracle Basic se detuvo antes de que se completara cada consulta del catálogo prevista; las tablas, columnas, filas y tamaños ya leídos se conservaron y el Blueprint se marca como incompleto. |
-| `DBP1429W` | Oracle Basic mantuvo sus datos principales de tablas, columnas, filas y tamaño, mientras que una o más consultas adicionales del catálogo no estaban disponibles. |
+| `DBP1428W` | Oracle Basic se detuvo antes de que se completara cada consulta del catálogo prevista. Solo los datos del catálogo leídos antes de la detención están disponibles; los datos necesarios se verifican por separado antes de que se escriba un Blueprint. |
+| `DBP1429W` | Una o más consultas opcionales del catálogo de Oracle Basic no estaban disponibles. Esto por sí solo no impide que se escriba un Blueprint; los datos de catálogo necesarios se verifican por separado. |
 | `DBP1430W` | Oracle Basic publicó su Blueprint, pero no pudo escribir el archivo de transmisión sin conexión opcional. |
+| `DBP1431W` | Uno o más propietarios de Oracle fueron omitidos porque los datos del catálogo de tablas o columnas requeridos no estaban disponibles. La advertencia indica el número omitido; otros propietarios legibles permanecen en Blueprint. |
 | `DBP1501E` | Falló el límite de captura de archivos estructurados. |
 | `DBP1502E` | Falló la salida del Blueprint o el paquete. |
 | `DBP1503E` | Falló la generación de la presentación de PowerPoint. |
 | `DBP1504W` | No se pudo escribir el registro de auditoría. |
 | `DBP1505E` | El flujo básico offline de Oracle falló su validación de permisos de archivo, límite de tamaño, suma de comprobación, conjunto de consultas o estructura del catálogo. |
+| `DBP1506W` | El Blueprint se escribió, pero no se pudo crear ni escribir su presentación PowerPoint opcional. La advertencia indica la ruta de la presentación e incluye el error subyacente. |
 | `DBP1601E` | Falló la adquisición de credenciales. |
 | `DBP1602E` | Falló la configuración TLS. |
 | `DBP1603E` | Falló la adquisición del nombre de usuario de la base de datos. |

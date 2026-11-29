@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-logo-dark.png">
-    <img src="../../.github/assets/dbwarp-logo-light.png" alt="DBWarp" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-blueprint-lockup-dark.png">
+    <img src="../../.github/assets/dbwarp-blueprint-lockup-light.png" alt="DBWarp Blueprint" width="420">
   </picture>
 </p>
 
@@ -44,6 +44,8 @@ DBWarp Blueprint 免费且开源，并且完全在您的环境中运行。借助
 在您自己的环境中运行 `dbwarp-blueprint`，以生成一个受限的、匿名化的、可审查的 `blueprint.toml` 文件，DBWarp 可以使用该文件来进行迁移的规模估算和规划，而无需访问数据库、获取数据库备份、获取模式名称或获取行数据。
 
 它可连接 PostgreSQL、MySQL 或 SQL Server，读取目录元数据，按需从有界行样本测量本地压缩率，并写出纯文本 TOML。如果输入已经是结构化数据文件而非实时数据库，它还可以在离线模式下从本地 Parquet 或 Avro 文件推导 Blueprint。您可以打开输出、逐行审阅，然后决定是否分享。
+
+Oracle Basic 目录捕获功能作为预览版提供：一个 DBA 在数据库主机上运行[采集包](../../sql/capture/README.md)，并将暂存文件离线转换。其数据库权限的描述请参见 [ORACLE_PREVIEW.md](../../sql/grants/ORACLE_PREVIEW.md)。
 
 可选的 `--deck blueprint.pptx` 还会写出同一匿名化 Blueprint 的 PowerPoint 摘要。既可以在实时数据库运行期间写出演示文稿，也可以稍后使用 `--from-toml blueprint.toml --deck blueprint.pptx` 从已审阅的 TOML 文件写出。演示文稿创建器内置于 Rust 二进制文件中，不会建立任何网络连接。
 
@@ -248,15 +250,15 @@ Parquet 模式读取页脚和行组元数据。Avro 对象容器没有等效的�
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -265,10 +267,10 @@ Parquet 模式读取页脚和行组元数据。Avro 对象容器没有等效的�
 Blueprint 捆绑包：
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
-./dbwarp-blueprint --bundle-extract customer-blueprint-bundle/bundle.toml \
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 --out table-042.blueprint.toml
-./dbwarp-blueprint --bundle-pack customer-blueprint-bundle --out customer-blueprint-bundle.packed.toml
+./dbwarp-blueprint --bundle-pack blueprint-bundle --out blueprint-bundle.packed.toml
 ```
 
 有关清单语法、结构化文件数据集模式和选择器规则，请参阅 [`docs/BATCH_AND_BUNDLES.md`](BATCH_AND_BUNDLES.md)。

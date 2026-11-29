@@ -17,7 +17,7 @@
 //!                      `winauth` feature (Windows). Vanilla builds
 //!                      reject this mode with a rebuild hint.
 //!
-//! See AUTH.md for the full per-mode customer-pasteable recipes.
+//! See AUTH.md for the full per-mode connection recipes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
@@ -140,10 +140,9 @@ pub enum MssqlAuthMode {
     SqlAuth,
     EntraToken,
     /// Kerberos (Linux: tiberius integrated-auth-gssapi feature) or
-    /// SSPI (Windows: winauth feature). Only constructible when the
-    /// matching feature is compiled in; main.rs's
-    /// `resolve_mssql_auth_mode` enforces this by erroring before
-    /// the dispatch ever sees an Integrated value on a default build.
+    /// SSPI (Windows: winauth feature). Only constructible when the matching
+    /// feature is compiled in; `app_auth.rs` rejects the mode before dispatch
+    /// on a build without that feature.
     Integrated,
 }
 
@@ -364,7 +363,7 @@ pub async fn run(
             );
             if !evidence.expected_match {
                 bail!(
-                    "DBP1606E the authenticated SQL Server principal did not match --expect-server-principal. Exact observed and expected identities are recorded in the customer-local audit; no catalog capture was attempted."
+                    "DBP1606E the authenticated SQL Server principal did not match --expect-server-principal. Exact observed and expected identities are recorded in the local audit log; no catalog capture was attempted."
                 );
             }
         }
@@ -1639,7 +1638,10 @@ fn mssql_os_capacity_probe_allowed(engine_edition: Option<i64>) -> bool {
 }
 
 fn mssql_source_environment_requested(detail: ArtifactDetail) -> bool {
-    matches!(detail, ArtifactDetail::Graph | ArtifactDetail::Analyzed)
+    matches!(
+        detail,
+        ArtifactDetail::Summary | ArtifactDetail::Graph | ArtifactDetail::Analyzed
+    )
 }
 
 fn mssql_source_environment_not_requested(

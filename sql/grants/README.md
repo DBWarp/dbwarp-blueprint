@@ -208,16 +208,19 @@ closed capacity bands plus the evidence basis:
   not use that host-level DMV as database-resource evidence.
 
 PostgreSQL and MySQL need no additional grant for these reads and retain them
-at every tier. SQL Server requests its capacity DMV only with
-`--artifact-detail graph` or `analyzed`. Basic and standard captures do not
-issue the query and record CPU/memory capacity as `not-requested`. The DMV,
-when applicable to self-managed software, needs server-wide visibility. The
-enhanced script grants `VIEW SERVER STATE` on SQL Server 2019 or `VIEW SERVER
-PERFORMANCE STATE` on SQL Server 2022/2025 in a separate server-level batch,
-because enhanced is the tier that collects this additional operating-system
-evidence. Those permissions expose server-wide operational metadata. A DBA who
-does not accept that removes the batch; the capture still completes and leaves
-the bands unknown. They are never a capture prerequisite.
+at every tier. SQL Server requests its capacity DMV with
+`--artifact-detail summary`, `graph`, or `analyzed`. With
+`--artifact-detail none`, it does not issue the query and records CPU/memory
+capacity as `not-requested`. The DMV, when applicable to self-managed software,
+needs server-wide visibility. The enhanced script grants `VIEW SERVER STATE`
+on SQL Server 2019 or `VIEW SERVER PERFORMANCE STATE` on SQL Server 2022/2025
+in a separate server-level batch. Those permissions expose server-wide
+operational metadata and are intentionally absent from the lower grant tiers.
+Without that permission, the read is denied, the capture still completes and
+the bands stay unknown. They are never a capture prerequisite. Because the
+default `--artifact-detail summary` attempts the read, DBAs may see the
+denied read in permission-failure auditing for captures under the basic or
+standard grants.
 
 ## Topology evidence
 

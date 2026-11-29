@@ -19,6 +19,7 @@
 - [批量采集和 Blueprint 捆绑包](BATCH_AND_BUNDLES.md)
 - [非表对象清单](ARTIFACT_INVENTORY.md)
 - [数据库权限和授权脚本](../../sql/grants/README.md)
+- [Oracle Basic 目录捕获预览版所需权限](../../sql/grants/ORACLE_PREVIEW.md)
 
 核心参考：
 

@@ -15,6 +15,7 @@ Beginnen Sie mit:
 - [Batch-Erfassung und Blueprint-Bundles](BATCH_AND_BUNDLES.md)
 - [Nicht-Tabellenartefakt-Inventar](ARTIFACT_INVENTORY.md)
 - [Datenbankberechtigungen und Grant-Skripte](../../sql/grants/README.md)
+- [Berechtigungen für die Katalogerfassung mit Oracle Basic (Vorschau)](../../sql/grants/ORACLE_PREVIEW.md)
 
 Kernreferenzen:
 

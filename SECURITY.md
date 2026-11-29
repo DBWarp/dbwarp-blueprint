@@ -2,7 +2,7 @@
 
 `dbwarp-blueprint` has separate live-database, structured-file, batch, bundle,
 and deck modes. The selected mode determines its network and filesystem scope.
-It has no telemetry, update check, license check, analytics call, or upload path.
+It has no telemetry, update check, licence check, analytics call, or upload path.
 
 This page explains the security boundaries so your team can decide whether to run it.
 
@@ -66,8 +66,8 @@ OS-level trace when policy requires a complete process-and-library inventory.
 
 For PostgreSQL and MySQL, a supplied `--tls-ca` PEM bundle replaces the
 compiled Mozilla roots. SQL Server uses the operating-system trust store when
-`--tls-ca` is omitted; a supplied `.pem` or `.crt` file must contain exactly
-one CA certificate and replaces those roots. SQL Server validates the hostname
+`--tls-ca` is omitted; a supplied `.pem` or `.crt` PEM bundle, or one `.der`
+certificate, replaces those roots. SQL Server validates the hostname
 in both certificate-verifying modes and rejects `--tls-cert`/`--tls-key` with
 `DBP1015E` because its driver does not implement client-certificate
 authentication.

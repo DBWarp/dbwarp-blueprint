@@ -54,7 +54,7 @@
     },
     "DBP1009E": {
       "summary": "Für die genaue Längentreue bedarf es einer ausdrücklichen Zustimmung",
-      "cause": "Exakte Stichprobenlängen können genauere Kundenstatistiken offenlegen und erfordern --yes.",
+      "cause": "Genaue Stichprobenlängen können präzisere Quellstatistiken offenbaren und erfordern --yes.",
       "action": "Prüfen Sie den Vorabprüfungsvertrag und führen Sie den Lauf mit --length-fidelity exact --yes erneut aus."
     },
     "DBP1010E": {
@@ -344,7 +344,7 @@
     },
     "DBP1413W": {
       "summary": "Die Datensatzabdeckung ist unvollständig",
-      "cause": "Mindestens eine Dimension für Tabelleninventar, Zeilenanzahl oder Größenabdeckung ist unvollständig oder unbekannt; daher müssen die Summen qualifiziert werden.",
+      "cause": "Mindestens eine der Dimensionen – Tabelleninventar, Zeilenanzahl oder Größenabdeckung – ist unvollständig oder unbekannt, daher sind die Gesamtergebnisse unvollständig und dürfen nicht als vollständiger Datensatz betrachtet werden.",
       "action": "Prüfen Sie dataset_scope und dessen Einschränkungen; erfassen Sie über einen topologiebewussten Koordinator oder stellen Sie die fehlenden Nachweise vor der Kapazitätsplanung wieder her."
     },
     "DBP1414W": {
@@ -414,18 +414,28 @@
     },
     "DBP1428W": {
       "summary": "Oracle-Basic-Erfassung wurde vorzeitig beendet",
-      "cause": "Die Oracle-Sitzung wurde beendet, bevor jede geplante Katalogabfrage abgeschlossen war; die bereits gelesenen Tabellen, Spalten, Zeilen und Größen wurden beibehalten, und das Blueprint wurde als unvollständig markiert.",
+      "cause": "Die Oracle-Sitzung wurde beendet, bevor alle geplanten Katalogabfragen abgeschlossen waren. Nur die Katalogdaten, die vor dem Abbruch gelesen wurden, sind verfügbar; die benötigten Daten werden separat überprüft, bevor ein Blueprint geschrieben wird.",
       "action": "Überprüfen Sie den Datensatz und die Katalogbeschränkungen, korrigieren Sie die fehlerhafte Quelle und erfassen Sie die Daten erneut, falls die fehlenden Katalogdaten erforderlich sind."
     },
     "DBP1429W": {
-      "summary": "Zusätzliche Katalognachweise der Oracle-Basic-Erfassung sind unvollständig",
-      "cause": "Die Kern-Tabellen-, Spalten-, Zeilen- und Größendaten wurden beibehalten, während eine oder mehrere zusätzliche Oracle-Katalogabfragen nicht verfügbar waren.",
+      "summary": "Optionale Oracle-Basic-Katalogdaten sind nicht verfügbar",
+      "cause": "Eine oder mehrere optionale Oracle-Katalogabfragen waren nicht verfügbar. Dies allein verhindert nicht das Schreiben eines Blueprints; die erforderlichen Katalogdaten werden separat geprüft.",
       "action": "Überprüfen Sie den Blueprint-Katalog und die objektspezifischen Einschränkungen, korrigieren Sie optionale Berechtigungen oder den Zustand des Katalogs und erfassen Sie die Daten erneut, falls die fehlenden Katalogdaten erforderlich sind."
     },
     "DBP1430W": {
       "summary": "Der Offline-Strom von Oracle Basic wurde nicht geschrieben",
       "cause": "Das Blueprint wurde geschrieben, aber die optionale Offline-Stream-Datei konnte nicht sicher innerhalb der konfigurierten Grenzen geschrieben werden.",
       "action": "Behalten Sie das Blueprint bei; korrigieren Sie das Ziel des Streams oder die Begrenzung und führen Sie es nur erneut aus, wenn der Offline-Stream erforderlich ist."
+    },
+    "DBP1431W": {
+      "summary": "Ein oder mehrere Oracle-Eigentümer wurden weggelassen.",
+      "cause": "Die erforderlichen Katalogdaten für Tabellen oder Spalten waren für einen oder mehrere Eigentümer nicht verfügbar. Lesbare Eigentümer sind weiterhin in Blueprint vorhanden.",
+      "action": "Prüfen Sie im Audit die Anzahl der Eigentümer und die Fehler der erforderlichen Katalogabfragen, korrigieren Sie die betroffenen Berechtigungen oder den Katalogzustand und erfassen Sie erneut, wenn diese Eigentümer benötigt werden."
+    },
+    "DBP1506W": {
+      "summary": "Optionales PowerPoint-Deck wurde nicht geschrieben",
+      "cause": "Der Blueprint wurde erfolgreich geschrieben, aber das optionale PowerPoint-Deck konnte nicht erstellt oder geschrieben werden.",
+      "action": "Behalten Sie den Blueprint; korrigieren Sie Ziel, Berechtigungen oder freien Speicherplatz des Decks und führen Sie den Vorgang nur erneut aus, wenn das Deck benötigt wird."
     },
     "DBP1505E": {
       "summary": "Die Offline-Erfassung von Oracle Basic ist fehlgeschlagen",

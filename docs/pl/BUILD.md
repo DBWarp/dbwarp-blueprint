@@ -25,8 +25,7 @@ Pozostałe przykłady używają `./dbwarp-blueprint`. Po kompilacji ze źródeł
 bezpośrednio `target/release/dbwarp-blueprint` albo skopiuj ten plik do
 `./dbwarp-blueprint`, zanim wykonasz przykłady.
 
-Jeśli przypięty toolchain Rust nie jest zainstalowany, a zatwierdzono dostęp do
-sieci, wyraźnie wyraź zgodę:
+Użyj zainstalowanego kompilatora Rust w wersji co najmniej takiej, jaką określa `rust-version` w `Cargo.toml` (obecnie 1.94.0). Nowszy kompilator działa bez pobierania kompilatora wydania. Jeśli odpowiedni kompilator nie jest zainstalowany, a dostęp do sieci jest dozwolony, wyraźnie zezwól na instalację kompilatora wydania:
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -36,18 +35,18 @@ ALLOW_NETWORK=1 ./build.sh
 
 `build.sh` jest celowo konserwatywny:
 
-- odczytuje przypiętą wersję Rust z `rust-toolchain.toml`;
-- używa istniejącego `rustc`, jeśli odpowiada on przypiętej wersji;
+- odczytuje minimalną wersję Rust z `Cargo.toml`.
+- wykorzystuje zainstalowaną wersję `rustc` lub nowszą oraz istniejącą pamięć podręczną Cargo.
 - odmawia pobrania Rust, chyba że ustawiono `ALLOW_NETWORK=1`;
 - przypina wersję programu rozruchowego rustup i przed użyciem weryfikuje jego oficjalny SHA-256;
-- przechowuje stan łańcucha narzędzi pod `./build/`;
+- przechowuje stan pobranego zestawu narzędzi w katalogu `./build/`.
 - używa Cargo.lock w celu zapewnienia powtarzalnych wersji zależności;
 - domyślnie buduje za pomocą `cargo build --release --locked`;
 - automatycznie przełącza się na `--frozen --offline --locked`, gdy jest
   uruchamiany z pakietu źródłowego zawierającego zależności;
 - odrzuca `DBWARP_BLUEPRINT_OFFLINE=1`, jeśli nie istnieje `vendor-crates/`;
 - wyświetla SHA256 wynikowego pliku binarnego;
-- zapisuje w audycie dokładną rewizję źródła i stan drzewa roboczego.
+- Rejestruje wersję źródła oraz stan "dirty" drzewa roboczego Git w dzienniku audytu. Rozpakowany archiwum zawiera informację o swojej wersji źródłowej i zgłasza swój stan "dirty" jako `unknown`.
 
 Nie używa `sudo` i nie modyfikuje systemowej instalacji Rust.
 
@@ -146,6 +145,8 @@ cargo build --release --locked --features integrated-auth-gssapi
 ## Odtwarzanie pliku binarnego wydania
 
 `./build.sh` dowodzi, że sprawdzane źródło kompiluje się poprawnie; dodatkowo, identyczność bajtów wymaga kompletnych, natywnych danych wejściowych do kompilacji wersji. Sprawdź dokładną wersję źródła, zarejestrowaną w `PROVENANCE.json`, publikowaną wraz z każdą wersją, użyj jej listy celów i funkcji, używanego zestawu narzędzi Rust, zarejestrowanych natywnych danych compiler/linker, znacznika czasu commitu `SOURCE_DATE_EPOCH` oraz mapowań ścieżek i flag linkera używanych w procesie tworzenia wersji. Wersje dla Windows również wykorzystują `clang-cl` i `/Brepro`.
+
+`release-toolchain.toml` określa kompilator używany przez wersje produkcyjne; nie wybiera kompilatora dla zwykłych wersji źródłowych. Aby wyraźnie wybrać zarejestrowany kompilator za pomocą rustup, użyj `RUSTUP_TOOLCHAIN=<recorded version> ./build.sh` lub `cargo +<recorded version> build --release --locked` wraz z innymi zarejestrowanymi parametrami kompilacji.
 
 Po odtworzeniu tych danych porównaj rozpakowany plik wydania z wynikiem lokalnym:
 

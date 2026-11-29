@@ -18,8 +18,7 @@ reproduzierbares Verhalten.
 
 ## Eine Änderung vorbereiten
 
-- Verwenden Sie die in [BUILD.md](BUILD.md) beschriebene festgeschriebene
-  Toolchain und die festgeschriebenen Abhängigkeiten.
+- Verwenden Sie wie in [BUILD.md](BUILD.md) beschrieben die im Lockfile festgelegten Abhängigkeiten und einen Rust-Compiler, der mindestens die in `Cargo.toml` angegebene `rust-version` erfüllt.
 - Halten Sie Änderungen eng begrenzt und ergänzen Sie Regressionstests für
   geändertes Verhalten.
 - Nehmen Sie niemals Kundendaten, Anmeldedaten, private Infrastrukturdetails
@@ -37,7 +36,7 @@ reproduzierbares Verhalten.
 
 ## Lokale Prüfungen
 
-Im Quellrepository, mit installierter festgeschriebener Toolchain:
+Aus dem Quellrepository, mit einem installierten Rust-Compiler, dessen Version mindestens der Angabe `rust-version` in `Cargo.toml` entspricht:
 
 ```bash
 cargo fmt --all --check

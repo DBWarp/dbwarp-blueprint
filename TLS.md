@@ -45,8 +45,8 @@ Trust defaults are engine-specific:
 - PostgreSQL and MySQL use the Mozilla roots compiled into the binary when
   `--tls-ca` is omitted. A supplied PEM bundle replaces those roots.
 - SQL Server uses the operating-system trust store when `--tls-ca` is omitted.
-  A supplied `.pem` or `.crt` file must contain exactly one CA certificate and
-  replaces the operating-system roots.
+  A supplied `.pem` or `.crt` PEM bundle, or one `.der` certificate, replaces
+  the operating-system roots. A leading UTF-8 byte-order mark is ignored in PEM files.
 
 The SQL Server driver validates the connection hostname in both `verify-ca`
 and `verify-full`; for that engine, `verify-ca` is intentionally no weaker than

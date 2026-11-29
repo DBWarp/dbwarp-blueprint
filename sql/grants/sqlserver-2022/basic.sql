@@ -14,8 +14,15 @@
 -- Reads: SERVERPROPERTY, sys.tables, sys.external_tables,
 -- sys.dm_db_partition_stats, sys.partition_schemes, sys.check_constraints,
 -- sys.columns, sys.types, sys.indexes, sys.index_columns, sys.foreign_keys,
--- sys.foreign_key_columns. Basic does not request the capacity DMV; capacity
--- is recorded as not requested.
+-- sys.foreign_key_columns, sys.schemas when --schema is given, and the
+-- session identity built-ins ORIGINAL_LOGIN(), SUSER_SNAME() and USER_NAME().
+-- With --artifact-detail none, as above, the capacity DMV is not requested and
+-- capacity is recorded as not requested. Every other artifact-detail mode
+-- (summary, the default, graph and analyzed) attempts sys.dm_os_sys_info on
+-- self-managed editions. This script does not grant VIEW SERVER PERFORMANCE
+-- STATE, so that read is denied, recorded as unreadable with unknown capacity,
+-- and the capture continues. DBAs may see the denied read in
+-- permission-failure auditing.
 -- Every capture also reads SERVERPROPERTY('IsHadrEnabled'); only when HADR is
 -- enabled does it count rows in sys.dm_hadr_database_replica_states and
 -- sys.dm_hadr_availability_replica_states. Those views need VIEW SERVER STATE

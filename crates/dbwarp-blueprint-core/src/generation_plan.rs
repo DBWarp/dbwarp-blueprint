@@ -6,6 +6,54 @@ use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
 
+/// A generation-only default, not a recovered declaration. Older PostgreSQL
+/// captures discarded native temporal typmods and wrote a zero placeholder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GenerationTemporalDefault {
+    pub table: String,
+    pub column: String,
+    pub precision: u64,
+}
+
+/// Resolve the known legacy capture ambiguity once before compiling generated
+/// values and target declarations. Consumers must report these decisions. The
+/// input file stays immutable; this is a synthetic generation profile only.
+pub fn resolve_generation_temporal_defaults(
+    file: &mut BlueprintFile,
+) -> Vec<GenerationTemporalDefault> {
+    let engine = file.engine.trim().to_ascii_lowercase();
+    let major = file
+        .engine_version
+        .split('.')
+        .next()
+        .and_then(|s| s.parse::<u32>().ok());
+    if !matches!(engine.as_str(), "postgres" | "postgresql" | "pg")
+        || !major.is_some_and(|v| v >= 10)
+    {
+        return Vec::new();
+    }
+    let mut decisions = Vec::new();
+    for (table, metadata) in &mut file.tables {
+        for (name, column) in &mut metadata.cols {
+            if column.native_type.is_empty()
+                && column.datetime_precision == 0
+                && matches!(
+                    column.column_type.as_str(),
+                    "time" | "timestamp" | "timestamptz"
+                )
+            {
+                column.datetime_precision = 6;
+                decisions.push(GenerationTemporalDefault {
+                    table: table.clone(),
+                    column: name.clone(),
+                    precision: 6,
+                });
+            }
+        }
+    }
+    decisions
+}
+
 /// Table and relationship metadata needed to plan generation.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct GenerationCatalog {
@@ -539,6 +587,72 @@ fn topological_order(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generation_temporal_defaults_are_reported_and_do_not_override_native_zero() {
+        let mut file = BlueprintFile {
+            engine: "postgresql".into(),
+            engine_version: "18.6".into(),
+            ..Default::default()
+        };
+        let mut table = crate::BlueprintTable::default();
+        table.cols.insert(
+            "legacy".into(),
+            crate::BlueprintColumn {
+                column_type: "timestamptz".into(),
+                ..Default::default()
+            },
+        );
+        table.cols.insert(
+            "explicit_zero".into(),
+            crate::BlueprintColumn {
+                column_type: "timestamptz".into(),
+                native_type: "timestamp(0) with time zone".into(),
+                ..Default::default()
+            },
+        );
+        table.cols.insert(
+            "explicit_three".into(),
+            crate::BlueprintColumn {
+                column_type: "timestamp".into(),
+                datetime_precision: 3,
+                ..Default::default()
+            },
+        );
+        file.tables.insert("events".into(), table);
+        let original = file.clone();
+        let decisions = resolve_generation_temporal_defaults(&mut file);
+        assert_eq!(
+            decisions,
+            vec![GenerationTemporalDefault {
+                table: "events".into(),
+                column: "legacy".into(),
+                precision: 6
+            }]
+        );
+        assert_eq!(file.tables["events"].cols["legacy"].datetime_precision, 6);
+        assert_eq!(
+            file.tables["events"].cols["explicit_zero"].datetime_precision,
+            0
+        );
+        assert_eq!(
+            file.tables["events"].cols["explicit_three"].datetime_precision,
+            3
+        );
+        for (engine, version) in [
+            ("sqlserver", "16.0"),
+            ("oracle", "26"),
+            ("mysql", "8.4"),
+            ("postgresql", ""),
+            ("postgresql", "9.6"),
+        ] {
+            let mut other = original.clone();
+            other.engine = engine.into();
+            other.engine_version = version.into();
+            assert!(resolve_generation_temporal_defaults(&mut other).is_empty());
+            assert_eq!(other.tables["events"].cols["legacy"].datetime_precision, 0);
+        }
+    }
     use crate::{BlueprintColumn, BlueprintIndex, BlueprintTable, FkEdge};
 
     fn table(rows: u64, ordinals: &[u32], exact_keys: &[&[u32]]) -> BlueprintTable {

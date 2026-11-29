@@ -61,13 +61,7 @@ Zur Laufzeit liest die Anwendung direkt nur Eingaben, die auf der Befehlszeile a
 
 Die Anwendung besitzt keinen ausdrücklichen Fallback zum Lesen von `~/.pgpass`, `~/.my.cnf`, Cloud-Anmeldedateien, SSH-Schlüsseln, Shell-Verläufen oder standardmäßigen Datenbankpasswort-Umgebungsvariablen. Plattformbibliotheken für Datenbank, TLS, DNS und Identität können weiterhin eigene Systemkonfiguration und Anmeldedatencaches konsultieren; verwenden Sie eine Betriebssystemablaufverfolgung, wenn Ihre Richtlinie ein vollständiges Prozess- und Bibliotheksinventar verlangt.
 
-Bei PostgreSQL und MySQL ersetzt ein bereitgestelltes `--tls-ca`-PEM-Bundle die
-einkompilierten Mozilla-Stammzertifikate. SQL Server verwendet den Trust Store
-des Betriebssystems, wenn `--tls-ca` nicht angegeben ist; eine bereitgestellte
-`.pem`- oder `.crt`-Datei muss genau ein CA-Zertifikat enthalten und ersetzt
-diese Stammzertifikate. SQL Server prüft den Hostnamen in beiden Modi mit
-Zertifikatsprüfung und lehnt `--tls-cert`/`--tls-key` mit `DBP1015E` ab, weil
-sein Treiber keine Authentifizierung mit Clientzertifikat implementiert.
+Für PostgreSQL und MySQL ersetzt ein bereitgestelltes `--tls-ca` PEM-Paket die kompilierten Mozilla-Wurzeln. SQL Server verwendet die Betriebssystem-Vertrauensspeicher, wenn `--tls-ca` weggelassen wird; ein bereitgestelltes `.pem` oder `.crt` PEM-Paket, oder ein einzelnes `.der`-Zertifikat, ersetzt diese Wurzeln. SQL Server validiert den Hostnamen in beiden Zertifikatsprüfungsmodi und lehnt `--tls-cert`/`--tls-key` mit `DBP1015E` ab, da sein Treiber keine Client-Zertifikatsauthentifizierung implementiert.
 
 ## Geschriebene Dateien
 
@@ -141,7 +135,7 @@ Längentreuerichtlinie auf diese Längen an, nicht nur auf die Längen der
 zurückgegebenen Präfixe. Die Stichprobenherkunft dokumentiert die geltenden
 Einschränkungen; eine begrenzte Ausgabe belegt keine Messung vollständiger Werte.
 
-Tabelle, Schema, Index und die Reihenfolge von Nicht-Tabellen-Objekten verwenden eine durch Domänen getrennte HMAC-SHA256-Verschlüsselung. Standardmäßig erhält das Tool einen neuen, prozesslokalen Schlüssel vom Betriebssystem und gibt diesen niemals aus, wodurch verhindert wird, dass ein Offline-Reader potenzielle Quellnamen überprüfen kann. Verwenden Sie `--anonymization-key-file` nur, wenn dieselben anonymen Bezeichnungen über genehmigte Vergleichsläufe hinweg erhalten bleiben müssen. Die Datei muss genau 32 rohe Bytes oder 64 hexadezimale Zeichen enthalten und muss wie ein Anmeldeinformation geschützt werden. Die Prüfprotokolle zeigen, ob ein temporärer Schlüssel oder ein von Ihnen bereitgestellter Schlüssel verwendet wurde, niemals den Schlüsselwert selbst.
+Die Reihenfolge von Tabellen, Schemas, Indizes und Nicht-Tabellen-Objekten wird mit domänengetrenntem HMAC-SHA256 bestimmt. Standardmäßig erhält das Tool einen neuen, prozesslokalen Schlüssel vom Betriebssystem und gibt diesen niemals aus, wodurch verhindert wird, dass ein Offline-Reader potenzielle Quellnamen überprüfen kann. Verwenden Sie `--anonymization-key-file` nur, wenn dieselben anonymen Bezeichnungen über genehmigte Vergleichsläufe hinweg erhalten bleiben müssen. Die Datei muss genau 32 rohe Bytes oder 64 hexadezimale Zeichen enthalten und muss wie ein Anmeldeinformation geschützt werden. Die Prüfprotokolle zeigen, ob ein temporärer Schlüssel oder ein von Ihnen bereitgestellter Schlüssel verwendet wurde, niemals den Schlüsselwert selbst.
 
 Der nur die Standardbibliothek verwendende Normalisierer `blueprint_format.py` des SQL-Fallbacks besitzt denselben Vertrag für schlüsselgebundene Reihenfolge. Er bezieht standardmäßig einen neuen zufälligen Betriebssystemschlüssel, sofern `--anonymization-key-file` nicht angegeben ist, und fügt nach dem kanonischen Header einen festen Kommentar mit Producer/Schlüsselquelle hinzu, damit seine Ausgabe nicht mit der des Rust-Collectors verwechselt werden kann.
 

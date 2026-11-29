@@ -111,7 +111,10 @@ scripts are
 
 The scripts are generated from the collector's Oracle catalogue queries and are
 bound to the released binary by their recorded digest; do not edit them by
-hand. Rows are spooled as they are fetched rather than accumulated in
+hand. The capture pack and the converter must come from the same release. A
+spool whose script digest does not match the converter is refused with
+`DBP1505E` and must be captured again with the matching pack; for example,
+1.6.1 refuses spools captured with the 1.6.0 pack. Rows are spooled as they are fetched rather than accumulated in
 `DBMS_OUTPUT`, and the scripts do not require `DBMS_SQL`. Query failures are
 sanitized locally to a closed class and number; Oracle message text never
 enters the transferable spool. A cancellation or lost session retains the

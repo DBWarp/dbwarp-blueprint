@@ -62,10 +62,9 @@ blueprint.toml --deck blueprint.pptx` は、既存のレビュー済みBlueprint
 - **サードパーティーライブラリなし。** OOXML ライターは `src/deck.rs` と
   その `deck_*` モジュールに実装されています。`.pptx` ファイルは XML パーツから
   なる ZIP で、`unzip` を使って確認できます。PowerPoint の自動化機能、
-  レンダリングサービス、追加の依存関係は使用しません。DBWarp のロゴ画像と、
-  DM Sans フォントの静的なデータは、Rust の実行ファイルに埋め込まれており、
-  OOXML media/font の形式で書き込まれています。生成処理は、実行時のアセットパスを
-  読み込みません。
+  レンダリングサービス、追加の依存関係は使用しません。
+  DBWarp Blueprint および DBWarp のロゴ画像と、静的な DM Sans フォントは、Rust
+  バイナリに埋め込まれており、OOXML メディア/フォントとして書き込まれています。生成処理は、実行時のアセットパスを読み込みません。
 - **実際の識別子なし、行データなし。** テーブル、列、インデックスは、Blueprintファイルと
   同じ匿名プレースホルダー (`table-001`、`col-1`、`idx-1`、`schema-A`) として表示されます。
   ソース測定値は文書化された精度を維持し、予測は Blueprint にすでに存在するフィールド
@@ -79,7 +78,8 @@ blueprint.toml --deck blueprint.pptx` は、既存のレビュー済みBlueprint
 
 デッキはスキーマサイズに適応します:
 
-- **タイトル** — DBWarp ロゴとタグライン、エンジン、バージョン、source kind、テーブル数、生成タイムスタンプ。
+- **タイトル** — DBWarp Blueprint
+  ロゴとキャッチフレーズ、エンジン、バージョン、ソースの種類、テーブル数、生成タイムスタンプ、および DBWarp ロゴ。
 - **エグゼクティブサマリー** — 移行規模、データ集中度、関係の複雑さ、レビュー用の証拠シグナル。
 - **概要** — テーブル数、行数、データサイズ、インデックスサイズの合計、および列、
   インデックス、外部キー、スキーマの数。
@@ -105,4 +105,4 @@ unzip -l blueprint.pptx           # list parts
 unzip -p blueprint.pptx ppt/slides/slide1.xml   # read a slide as plain XML
 ```
 
-PowerPoint、LibreOffice Impress、または Google Slides で開いてください。プレゼンテーション作成機能は [`src/deck.rs`](../../src/deck.rs) にあり、Rust バイナリに組み込まれています。インストールまたは監査が必要な別の作成ツールはありません。
+PowerPoint、LibreOffice Impress、またはGoogle Slidesで開いてください。デッキ作成機能は、Rustバイナリに組み込まれた[`src/deck.rs`](../../src/deck.rs)およびその`deck_*`モジュールによって提供されます。インストールまたは監査が必要な個別のデッキ作成ツールはありません。

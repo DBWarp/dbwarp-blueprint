@@ -46,9 +46,9 @@
 - **应用程序不使用网络。** 生成演示文稿不会打开网络连接；从网络挂载路径读取 Blueprint 仍受主机存储栈影响。
 - **不使用第三方库。** OOXML 写入器在 `src/deck.rs` 及其 `deck_*` 模块中
   实现。`.pptx` 文件是由 XML 部分组成的 ZIP 文件，您可以使用 `unzip` 检查。
-  它不使用 PowerPoint 自动化、渲染服务或额外依赖项。DBWarp 的 logo 图像和
-  DM Sans 静态字体文件嵌入在 Rust 二进制文件中，并以 OOXML media/font 格式
-  存储；生成过程不会读取任何运行时资源路径。
+  它不使用 PowerPoint 自动化、渲染服务或额外依赖项。
+  DBWarp Blueprint 和 DBWarp 的 logo 图像以及静态 DM Sans 字体文件嵌入在 Rust 二进制文件中，并以 OOXML
+  媒体/字体文件的形式存储；生成过程不会读取运行时资源路径。
 - **无真实标识符，无行数据。** 表、列和索引使用与 Blueprint 文件相同的匿名占位符（`table-001`、`col-1`、`idx-1`、`schema-A`）。源测量值保留其记录的精度；任何预测都只根据 Blueprint 中已有的字段计算。除该输入外，演示文稿不包含任何特定于您数据库的信息。
 - **从固定输入重现。** 对于相同的已审阅 Blueprint、所选语言、保密标签和固定时间戳，会生成字节完全相同的 `.pptx`（固定部件顺序和时间戳）。这并不意味着两次实时采集相同：还需要使用相同的受保护 `--anonymization-key-file`、源状态和采集选项。
 
@@ -56,7 +56,7 @@
 
 演示文稿会适应模式大小：
 
-- **标题**：DBWarp 标志和标语、引擎、版本、源类型、表数量、生成时间戳。
+- **标题**：DBWarp Blueprint 标志和标语、引擎、版本、数据源类型、表数量、生成时间戳，以及 DBWarp 标志。
 - **执行摘要**：面向管理层的迁移规模、数据集中度、关系复杂性和审查证据指标。
 - **概览**：表/行/数据大小/索引大小总计，以及列、索引、外键和模式数量。
 - **小型模式**（少量表）：每个表一个按大小展示的面板（行、字节、列类型、索引）和一个外键图。
@@ -78,4 +78,4 @@ unzip -l blueprint.pptx           # list parts
 unzip -p blueprint.pptx ppt/slides/slide1.xml   # read a slide as plain XML
 ```
 
-在 PowerPoint、LibreOffice Impress 或 Google Slides 中打开它。演示文稿创建器位于 [`src/deck.rs`](../../src/deck.rs)，并已集成到 Rust 二进制文件中。无需安装或审计单独的演示文稿创建工具。
+在 PowerPoint、LibreOffice Impress 或 Google Slides 中打开它。 报告生成器是 [`src/deck.rs`](../../src/deck.rs) 及其 `deck_*` 模块，它们内置于 Rust 二进制文件中。 没有单独的报告生成工具需要安装或审计。

@@ -54,7 +54,7 @@
     },
     "DBP1009E": {
       "summary": "Dokładna wierność długości nie ma wyraźnej zgody",
-      "cause": "Dokładne długości próbek mogą ujawnić bardziej precyzyjne statystyki klienta i wymagają --yes.",
+      "cause": "Dokładne, pobrane długości mogą ujawniać bardziej precyzyjne statystyki źródła i wymagają --yes.",
       "action": "Sprawdź umowę kontroli wstępnej i uruchom ponownie z --length-fidelity exact --yes."
     },
     "DBP1010E": {
@@ -344,7 +344,7 @@
     },
     "DBP1413W": {
       "summary": "Pokrycie zbioru danych jest niekompletne",
-      "cause": "Co najmniej jeden wymiar inwentarza tabel, liczby wierszy lub pokrycia rozmiaru jest niekompletny albo nieznany, dlatego sumy wymagają zastrzeżenia.",
+      "cause": "Co najmniej jeden z wymiarów dotyczących tabel – inwentaryzacja, liczba wierszy lub pokrycie objętości – jest niekompletny lub nieznany, dlatego sumy są niepełne i nie należy traktować ich jako pełnego zbioru danych.",
       "action": "Sprawdź dataset_scope i jego ograniczenia; przeprowadź zbieranie przez koordynator świadomy topologii albo przywróć brakujące dane przed planowaniem pojemności."
     },
     "DBP1414W": {
@@ -414,18 +414,28 @@
     },
     "DBP1428W": {
       "summary": "Przechwytywanie Oracle Basic zakończyło się przedwcześnie",
-      "cause": "Sesja Oracle została zakończona przed zakończeniem wszystkich planowanych zapytań do katalogu; odczytane tabele, kolumny, wiersze i rozmiary zostały zachowane, a Blueprint został oznaczony jako niekompletny.",
+      "cause": "Sesja Oracle została zakończona przed zakończeniem wszystkich planowanych zapytań do katalogu. Dostępne są tylko dane katalogu odczytane przed zatrzymaniem; wymagane dane są sprawdzane oddzielnie przed zapisaniem Blueprint.",
       "action": "Sprawdź zestaw danych i ograniczenia katalogu, napraw nieprawidłowe źródło i ponownie pobierz dane, jeśli brakujące dane katalogu są wymagane."
     },
     "DBP1429W": {
-      "summary": "Dodatkowe dane katalogowe przechwycenia Oracle Basic są niekompletne",
-      "cause": "Podstawowe dane dotyczące tabel, kolumn, wierszy i rozmiarów zostały zachowane, ale co najmniej jedno dodatkowe zapytanie do katalogu Oracle było niedostępne.",
+      "summary": "Opcjonalne dane katalogu Oracle Basic są niedostępne",
+      "cause": "Co najmniej jedno opcjonalne zapytanie Oracle do katalogu było niedostępne. Sam ten fakt nie uniemożliwia zapisania Blueprint; wymagane dane katalogu są sprawdzane oddzielnie.",
       "action": "Przejrzyj katalog Blueprint oraz ograniczenia dotyczące poszczególnych obiektów, popraw opcjonalne uprawnienia lub stan katalogu, i odzyskaj dane katalogu, jeśli są one wymagane."
     },
     "DBP1430W": {
       "summary": "Strumień offline Oracle Basic nie został zapisany",
       "cause": "Plik Blueprint został utworzony, ale opcjonalny, lokalny plik strumieniowy nie mógł zostać zapisany bezpiecznie w ramach zdefiniowanych limitów.",
       "action": "Zachowaj Blueprint; popraw miejsce docelowe strumienia lub jego limit i uruchom ponownie tylko wtedy, gdy wymagany jest strumień działający w trybie offline."
+    },
+    "DBP1431W": {
+      "summary": "Pominięto co najmniej jednego właściciela Oracle.",
+      "cause": "Dla co najmniej jednego właściciela wymagane dane katalogowe tabel lub kolumn były niedostępne. Właściciele, których dane można odczytać, pozostają uwzględnieni w Blueprint.",
+      "action": "Sprawdź w audycie liczbę właścicieli i błędy wymaganych zapytań katalogowych, popraw uprawnienia lub stan katalogu i wykonaj ponowną rejestrację, jeśli ci właściciele są wymagani."
+    },
+    "DBP1506W": {
+      "summary": "Opcjonalna prezentacja PowerPoint nie została zapisana",
+      "cause": "Blueprint został zapisany pomyślnie, ale nie udało się utworzyć ani zapisać opcjonalnej prezentacji PowerPoint.",
+      "action": "Zachowaj Blueprint; popraw miejsce docelowe prezentacji, uprawnienia lub wolne miejsce i uruchom ponownie tylko wtedy, gdy prezentacja jest wymagana."
     },
     "DBP1505E": {
       "summary": "Przechwytywanie offline Oracle Basic nie powiodło się",

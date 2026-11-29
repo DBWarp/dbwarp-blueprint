@@ -81,9 +81,9 @@ mod tests {
     }
 
     #[test]
-    fn os_capacity_is_requested_only_with_enhanced_artifact_detail() {
+    fn os_capacity_is_requested_for_every_non_none_artifact_detail() {
         assert!(!mssql_source_environment_requested(ArtifactDetail::None));
-        assert!(!mssql_source_environment_requested(ArtifactDetail::Summary));
+        assert!(mssql_source_environment_requested(ArtifactDetail::Summary));
         assert!(mssql_source_environment_requested(ArtifactDetail::Graph));
         assert!(mssql_source_environment_requested(ArtifactDetail::Analyzed));
     }

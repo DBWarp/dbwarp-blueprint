@@ -19,7 +19,8 @@ values, identifiers, and output schemas canonical:
 
 For unattended runs, set `DBWARP_BLUEPRINT_LANG=fr` or a standard process locale.
 An explicit `--lang` always wins. DBP codes and low-level driver details stay
-canonical so a localized failure can be searched and shared with support.
+canonical so a localized failure can be searched and quoted in a problem
+report (see [SUPPORT.md](../SUPPORT.md)).
 
 ## Recipe: PostgreSQL With Internal CA
 
@@ -82,8 +83,8 @@ show that sampling reached every table.
 ```
 
 SQL Server certificate-verifying TLS modes use the operating-system trust store
-when `--tls-ca` is omitted. A supplied `.pem` or `.crt` file must contain
-exactly one CA certificate and replaces those roots. Both `verify-ca` and
+when `--tls-ca` is omitted. A supplied `.pem` or `.crt` PEM bundle, or one
+`.der` certificate, replaces those roots. Both `verify-ca` and
 `verify-full` validate the connection hostname.
 
 ## Recipe: SQL Server Entra ID Token
@@ -111,7 +112,7 @@ az account get-access-token \
 
 Azure SQL presents a certificate from a public CA, so this recipe leaves
 `--tls-ca` unset and uses the operating-system trust store. A supplied
-`--tls-ca` file replaces that store with one certificate; see [TLS](../TLS.md).
+`--tls-ca` file replaces that store; see [TLS](../TLS.md).
 
 ## Recipe: Catalog-Only Security Review
 
@@ -200,7 +201,7 @@ If the output marks many samples as biased or missing, rerun from a read replica
 
 Use a batch manifest when you want one reviewed package for several databases.
 
-`customer.batch.toml`:
+`sources.batch.toml`:
 
 ```toml
 [defaults]
@@ -237,8 +238,8 @@ Dry-run:
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -246,8 +247,8 @@ Run:
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -295,14 +296,14 @@ tags = ["lake", "events"]
 After a batch run, list sources:
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 Extract one source:
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -311,7 +312,7 @@ Extract one table from one source:
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```
@@ -326,8 +327,8 @@ child Blueprints, create a single file to share:
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 The packed file retains operator-supplied source IDs, tags, dataset-group IDs,
@@ -342,7 +343,7 @@ separate directory from the reviewed packed Blueprint only.
 
 ```text
 blueprint-share/
-  customer-blueprint-bundle.packed.toml
+  blueprint-bundle.packed.toml
 ```
 
 ## Recipe: Offline Deck From Reviewed TOML

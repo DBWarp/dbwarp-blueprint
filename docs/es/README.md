@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-logo-dark.png">
-    <img src="../../.github/assets/dbwarp-logo-light.png" alt="DBWarp" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-blueprint-lockup-dark.png">
+    <img src="../../.github/assets/dbwarp-blueprint-lockup-light.png" alt="DBWarp Blueprint" width="420">
   </picture>
 </p>
 
@@ -41,6 +41,8 @@ La distancia es el factor más importante. Cuanto más lejos deban viajar sus da
 `dbwarp-blueprint` es el recopilador Blueprint de DBWarp que se ejecuta en el entorno del cliente. Ejecútelo dentro del propio entorno del cliente para producir un archivo `blueprint.toml` acotado, anonimizado y revisable que DBWarp pueda utilizar para dimensionar migraciones, generar conjuntos de datos sintéticos y realizar la planificación previa sin recibir acceso a la base de datos, volcados, nombres de esquemas ni datos de filas.
 
 Se conecta a PostgreSQL, MySQL o SQL Server, lee metadatos del catálogo, mide opcionalmente la compresión local a partir de una muestra acotada de filas y escribe TOML en texto sin formato. También puede derivar un Blueprint a partir de archivos Parquet o Avro locales en modo sin conexión cuando la entrada ya es un archivo de datos estructurados en lugar de una base de datos en vivo. Puede abrir la salida, revisar cada línea y decidir si desea compartirla.
+
+La captura del catálogo de Oracle Basic está disponible como una versión preliminar: un DBA ejecuta el [paquete de captura](../../sql/capture/README.md) en el servidor de la base de datos, y el spool se convierte sin conexión. Sus permisos de base de datos se describen en [ORACLE_PREVIEW.md](../../sql/grants/ORACLE_PREVIEW.md).
 
 Opcionalmente, `--deck blueprint.pptx` también escribe un resumen en PowerPoint del mismo Blueprint anonimizado. La presentación puede escribirse durante una ejecución en vivo contra una base de datos o posteriormente a partir de un archivo TOML revisado mediante `--from-toml blueprint.toml --deck blueprint.pptx`. El creador de presentaciones está integrado en el binario de Rust y no establece ninguna conexión de red.
 
@@ -268,25 +270,25 @@ Para múltiples bases de datos, múltiples tables/datasets, o una revisión de t
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
 El directorio de trabajo contiene `bundle.toml`, archivos Blueprint secundarios para cada origen y registros de auditoría por origen con acceso controlado. No transfiera todo el directorio de trabajo de forma predeterminada. Puede enumerarlo, extraerlo o crear un paquete Blueprint empaquetado y revisado por separado:
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
-./dbwarp-blueprint --bundle-extract customer-blueprint-bundle/bundle.toml \
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 --out table-042.blueprint.toml
-./dbwarp-blueprint --bundle-pack customer-blueprint-bundle --out customer-blueprint-bundle.packed.toml
+./dbwarp-blueprint --bundle-pack blueprint-bundle --out blueprint-bundle.packed.toml
 ```
 
 Consulte [`docs/BATCH_AND_BUNDLES.md`](BATCH_AND_BUNDLES.md) para conocer la

@@ -101,8 +101,8 @@ Para múltiples orígenes, ejecute una prueba simulada del manifiesto del lote e
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -185,8 +185,7 @@ Durante la ejecución en vivo:
   --measure-compression --yes \
   --out blueprint.toml \
   --deck blueprint.pptx \
-  --audit-log blueprint.audit.txt \
-  --yes
+  --audit-log blueprint.audit.txt
 ```
 
 O después de la revisión, sin conexión a la base de datos:
@@ -230,15 +229,16 @@ Para múltiples orígenes, cree e inspeccione un paquete (bundle) en lugar de co
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
-less customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
+less blueprint-bundle.packed.toml
 ```
 
 Los metadatos del paquete conservan los identificadores de origen, las etiquetas y los identificadores de grupo de conjuntos de datos elegidos en el manifiesto por lotes. Utilice valores anónimos y revíselos antes de la transferencia.
 
 Consulte [Paquetes de recopilación por lotes y planos](BATCH_AND_BUNDLES.md) si tiene varias bases de datos o varios conjuntos de datos Parquet o Avro, o si desea compartir solo fuentes o tablas seleccionadas.
 
+<a id="review-and-share"></a>
 ### Revisar y compartir
 
 Comparta por defecto solo el `blueprint.toml` revisado o el paquete empaquetado. Una presentación solo puede acompañarlo tras revisar su contenido y nivel de confidencialidad y aprobarla por separado conforme a la política de su organización.

@@ -1,8 +1,9 @@
-//! Embedded DBWarp terminal lockup.
+//! Embedded DBWarp Blueprint terminal logo.
 //!
-//! Default (`auto` / `ascii`) is the drawn slant lockup from
-//! `assets/ascii/dbwarp-ascii.txt` and `dbwarp-ansi-glyph.txt`.
-//! `half`, `blocks`, and `braille` remain the SVG-sampled rasters.
+//! The drawn DBWarp Blueprint lockup from
+//! `assets/ascii/blueprint-{wide,stacked}.{txt,ans}`, chosen by terminal width.
+//! Every `--banner-mode` value remains accepted for command compatibility and
+//! draws the same lockup.
 
 use crate::terminal_style::{self, OutputStream};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,22 +13,21 @@ static COLUMNS_ENV_READ: AtomicBool = AtomicBool::new(false);
 const TAG1: &str = "Global Data";
 const SEP: &str = "·";
 const TAG2: &str = "Local Speeds";
-const HAND_ASCII: &str = include_str!("../assets/ascii/dbwarp-ascii.txt");
-const HAND_ANSI: &str = include_str!("../assets/ascii/dbwarp-ansi-glyph.txt");
-const HAND_WIDTH: usize = 56;
-
-macro_rules! asset {
-    ($w:literal, $d:literal, $ext:literal) => {
-        include_str!(concat!(
-            "../assets/ascii/lockup-dark-",
-            $w,
-            "-",
-            $d,
-            ".",
-            $ext
-        ))
-    };
-}
+const WIDE_PLAIN: &str = include_str!("../assets/ascii/blueprint-wide.txt");
+const WIDE_ANSI: &str = include_str!("../assets/ascii/blueprint-wide.ans");
+const STACKED_PLAIN: &str = include_str!("../assets/ascii/blueprint-stacked.txt");
+const STACKED_ANSI: &str = include_str!("../assets/ascii/blueprint-stacked.ans");
+// Use the one-line lockup from 90 columns, DBWarp stacked over Blueprint from
+// 48, and the name as one line of text below that so the drawings fit.
+const WIDE_MIN_COLS: usize = 90;
+const STACKED_MIN_COLS: usize = 48;
+const NAME: &str = "DBWarp Blueprint";
+// Brand palette: DB in ice, Warp in teal, Blueprint and its tagline accent in Sky.
+const ICE: &str = "\x1b[38;2;231;236;243m";
+const TEAL: &str = "\x1b[38;2;45;212;191m";
+const SKY: &str = "\x1b[38;2;56;189;248m";
+const GREY: &str = "\x1b[38;2;127;130;134m";
+const RESET: &str = "\x1b[0m";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -89,82 +89,64 @@ pub fn render(kind: Kind, stream: OutputStream, dialect: Dialect) -> String {
     )
 }
 
-pub fn render_with(kind: Kind, color: bool, dialect: Dialect, cols: usize) -> String {
-    let resolved = resolve_dialect(dialect, color);
-    if matches!(resolved, Dialect::Auto | Dialect::Ascii) {
-        return render_hand(kind, color, cols);
-    }
-    let width = width_bucket(cols);
-    let lockup = asset_for(width, resolved, color);
-    let mut out = lockup.trim_end().to_string();
-    out.push('\n');
-    if kind == Kind::Help {
-        out.push('\n');
-        let measure = asset_for(width, resolved, false);
-        out.push_str(&tagline_line(visible_width(measure), color));
-        out.push('\n');
-    }
-    out.push('\n');
-    out
-}
-
-pub fn resolve_dialect(hint: Dialect, _color: bool) -> Dialect {
-    if hint == Dialect::Auto {
-        Dialect::Ascii
-    } else {
-        hint
-    }
+pub fn render_with(kind: Kind, color: bool, _dialect: Dialect, cols: usize) -> String {
+    render_hand(kind, color, cols)
 }
 
 fn render_hand(kind: Kind, color: bool, cols: usize) -> String {
-    let mut body = if color {
-        HAND_ANSI.to_string()
+    let drawn = if cols >= WIDE_MIN_COLS {
+        Some((WIDE_PLAIN, WIDE_ANSI))
+    } else if cols >= STACKED_MIN_COLS {
+        Some((STACKED_PLAIN, STACKED_ANSI))
     } else {
-        HAND_ASCII.to_string()
+        None
     };
-    if kind == Kind::Lockup {
-        body = body
-            .lines()
-            .filter(|line| !visible_line(line).contains("Global Data"))
-            .collect::<Vec<_>>()
-            .join("\n");
-    } else if !color && !visible_line(&body).contains("Global Data") {
-        body = body.trim_end().to_string();
-        body.push('\n');
-        body.push('\n');
-        body.push_str(&tagline_line(HAND_WIDTH, false));
-    }
-    body = body.trim_end().to_string();
-    body.push('\n');
-    body.push('\n');
-    center_art(&body, cols)
-}
-
-fn visible_line(line: &str) -> String {
-    let mut out = String::new();
-    let bytes = line.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == 0x1b && bytes.get(i + 1) == Some(&b'[') {
-            i += 2;
-            while i < bytes.len() {
-                let b = bytes[i];
-                i += 1;
-                if (0x40..=0x7e).contains(&b) {
-                    break;
-                }
-            }
-            continue;
+    let tagline_width = format!("{TAG1} {SEP} {TAG2}").chars().count();
+    let include_tagline = kind == Kind::Help && (drawn.is_some() || cols >= tagline_width);
+    let (mut body, width) = match drawn {
+        Some((plain, ansi)) => {
+            let art = if color { ansi } else { plain };
+            (art.trim_end().to_string(), visible_width(plain))
         }
-        let ch = line[i..].chars().next().unwrap();
-        out.push(ch);
-        i += ch.len_utf8();
+        None if include_tagline => {
+            let name_width = NAME.chars().count();
+            let pad = " ".repeat(tagline_width.saturating_sub(name_width) / 2);
+            (format!("{pad}{}", name_line(color)), tagline_width)
+        }
+        None => (name_line(color), NAME.chars().count()),
+    };
+    if include_tagline {
+        body.push('\n');
+        if drawn.is_some() {
+            body.push('\n');
+        }
+        body.push_str(&blueprint_tagline(width, color));
     }
-    out
+    body.push('\n');
+    body.push('\n');
+    center_art(&body, cols, width)
 }
 
-fn center_art(art: &str, cols: usize) -> String {
-    let pad = cols.saturating_sub(HAND_WIDTH) / 2;
+fn name_line(color: bool) -> String {
+    if color {
+        format!("\x1b[1;3m{ICE}DB{TEAL}Warp{RESET} \x1b[1m{SKY}Blueprint{RESET}")
+    } else {
+        NAME.to_string()
+    }
+}
+
+fn blueprint_tagline(width: usize, color: bool) -> String {
+    let text = format!("{TAG1} {SEP} {TAG2}");
+    let pad = " ".repeat(width.saturating_sub(text.chars().count()) / 2);
+    if color {
+        format!("{pad}{ICE}{TAG1} {GREY}{SEP}{SKY} {TAG2}{RESET}")
+    } else {
+        format!("{pad}{text}")
+    }
+}
+
+fn center_art(art: &str, cols: usize, width: usize) -> String {
+    let pad = cols.saturating_sub(width) / 2;
     if pad == 0 {
         return if art.ends_with('\n') {
             art.to_string()
@@ -186,64 +168,12 @@ fn center_art(art: &str, cols: usize) -> String {
     out
 }
 
-fn width_bucket(cols: usize) -> u16 {
-    if cols < 68 {
-        56
-    } else if cols < 110 {
-        80
-    } else {
-        120
-    }
-}
-
-fn asset_for(width: u16, dialect: Dialect, color: bool) -> &'static str {
-    let ext_ans = color;
-    match (width, dialect, ext_ans) {
-        (56, Dialect::Half, true) => asset!(56, "half", "ans"),
-        (56, Dialect::Half, false) => asset!(56, "half", "txt"),
-        (56, Dialect::Blocks, true) => asset!(56, "blocks", "ans"),
-        (56, Dialect::Blocks, false) => asset!(56, "blocks", "txt"),
-        (56, Dialect::Braille, true) => asset!(56, "braille", "ans"),
-        (56, Dialect::Braille, false) => asset!(56, "braille", "txt"),
-        (80, Dialect::Half, true) => asset!(80, "half", "ans"),
-        (80, Dialect::Half, false) => asset!(80, "half", "txt"),
-        (80, Dialect::Blocks, true) => asset!(80, "blocks", "ans"),
-        (80, Dialect::Blocks, false) => asset!(80, "blocks", "txt"),
-        (80, Dialect::Braille, true) => asset!(80, "braille", "ans"),
-        (80, Dialect::Braille, false) => asset!(80, "braille", "txt"),
-        (120, Dialect::Half, true) => asset!(120, "half", "ans"),
-        (120, Dialect::Half, false) => asset!(120, "half", "txt"),
-        (120, Dialect::Blocks, true) => asset!(120, "blocks", "ans"),
-        (120, Dialect::Blocks, false) => asset!(120, "blocks", "txt"),
-        (120, Dialect::Braille, true) => asset!(120, "braille", "ans"),
-        (120, Dialect::Braille, false) => asset!(120, "braille", "txt"),
-        // The drawn lockup is rendered before the raster asset lookup.
-        (_, Dialect::Auto | Dialect::Ascii, _) => {
-            unreachable!("drawn lockup handled before raster asset lookup")
-        }
-        (_, _, _) => asset!(80, "half", "txt"),
-    }
-}
-
 fn visible_width(plain: &str) -> usize {
     plain
         .lines()
         .map(|line| line.chars().count())
         .max()
         .unwrap_or(0)
-}
-
-fn tagline_line(width: usize, color: bool) -> String {
-    let text = format!("{TAG1} {SEP} {TAG2}");
-    let text_width = text.chars().count();
-    let pad = width.saturating_sub(text_width) / 2;
-    let pad_s = " ".repeat(pad);
-    if !color {
-        return format!("{pad_s}{text}");
-    }
-    format!(
-        "{pad_s}\x1b[3m\x1b[38;2;45;212;191m{TAG1}\x1b[38;2;159;178;199m {SEP} \x1b[38;2;231;236;243m{TAG2}\x1b[0m"
-    )
 }
 
 fn terminal_cols() -> usize {
@@ -253,7 +183,7 @@ fn terminal_cols() -> usize {
             return n.max(40);
         }
     }
-    unix_stdout_cols().unwrap_or(80)
+    stdout_cols().unwrap_or(80)
 }
 
 pub fn env_vars_read() -> Vec<&'static str> {
@@ -265,7 +195,7 @@ pub fn env_vars_read() -> Vec<&'static str> {
 }
 
 #[cfg(unix)]
-fn unix_stdout_cols() -> Option<usize> {
+fn stdout_cols() -> Option<usize> {
     use std::io::IsTerminal;
     if !std::io::stdout().is_terminal() {
         return None;
@@ -300,8 +230,70 @@ fn unix_stdout_cols() -> Option<usize> {
     }
 }
 
-#[cfg(not(unix))]
-fn unix_stdout_cols() -> Option<usize> {
+// The Windows console reports its visible window width directly; without it every
+// Windows terminal would be treated as 80 columns.
+#[cfg(windows)]
+fn stdout_cols() -> Option<usize> {
+    use std::io::IsTerminal;
+    use std::os::windows::io::AsRawHandle;
+    if !std::io::stdout().is_terminal() {
+        return None;
+    }
+    #[repr(C)]
+    #[allow(dead_code)] // filled in by the console API
+    struct Coord {
+        x: i16,
+        y: i16,
+    }
+    #[repr(C)]
+    #[allow(dead_code)] // filled in by the console API
+    struct SmallRect {
+        left: i16,
+        top: i16,
+        right: i16,
+        bottom: i16,
+    }
+    #[repr(C)]
+    #[allow(dead_code)] // filled in by the console API
+    struct ScreenBufferInfo {
+        size: Coord,
+        cursor: Coord,
+        attributes: u16,
+        window: SmallRect,
+        maximum: Coord,
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetConsoleScreenBufferInfo(
+            console: *mut std::ffi::c_void,
+            info: *mut ScreenBufferInfo,
+        ) -> i32;
+    }
+    let mut info = ScreenBufferInfo {
+        size: Coord { x: 0, y: 0 },
+        cursor: Coord { x: 0, y: 0 },
+        attributes: 0,
+        window: SmallRect {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        },
+        maximum: Coord { x: 0, y: 0 },
+    };
+    let handle = std::io::stdout().as_raw_handle();
+    let ok = unsafe { GetConsoleScreenBufferInfo(handle, &mut info) != 0 };
+    let cols = i32::from(info.window.right) - i32::from(info.window.left) + 1;
+    if ok && cols > 0 {
+        Some(cols as usize)
+    } else {
+        None
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn stdout_cols() -> Option<usize> {
     None
 }
 
@@ -310,25 +302,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn auto_resolves_to_drawn_ascii() {
-        assert_eq!(resolve_dialect(Dialect::Auto, false), Dialect::Ascii);
-        assert_eq!(resolve_dialect(Dialect::Auto, true), Dialect::Ascii);
-    }
-
-    #[test]
-    fn explicit_dialect_is_not_overridden() {
-        assert_eq!(resolve_dialect(Dialect::Half, false), Dialect::Half);
-        assert_eq!(resolve_dialect(Dialect::Ascii, true), Dialect::Ascii);
-        assert_eq!(resolve_dialect(Dialect::Braille, false), Dialect::Braille);
-    }
-
-    #[test]
-    fn drawn_modes_use_the_hand_lockup_at_every_width_and_colour() {
-        for cols in [56, 67, 68, 80, 109, 110, 120] {
+    fn every_banner_mode_draws_the_blueprint_lockup() {
+        // Compatibility values stay accepted and draw the same lockup.
+        let modes = [
+            Dialect::Auto,
+            Dialect::Ascii,
+            Dialect::Half,
+            Dialect::Blocks,
+            Dialect::Braille,
+        ];
+        for cols in [40, 56, 80, 90, 120] {
             for color in [false, true] {
                 for kind in [Kind::Lockup, Kind::Help] {
                     let expected = render_hand(kind, color, cols);
-                    for dialect in [Dialect::Auto, Dialect::Ascii] {
+                    for dialect in modes {
                         assert_eq!(render_with(kind, color, dialect, cols), expected);
                     }
                 }
@@ -337,48 +324,109 @@ mod tests {
     }
 
     #[test]
-    fn raster_modes_render_every_width_and_colour() {
-        for cols in [56, 80, 120] {
-            for color in [false, true] {
-                for dialect in [Dialect::Half, Dialect::Blocks, Dialect::Braille] {
-                    let asset = asset_for(cols as u16, dialect, color).trim_end();
-                    assert!(!asset.is_empty());
-                    assert_eq!(asset.contains('\u{1b}'), color);
-                    for kind in [Kind::Lockup, Kind::Help] {
-                        let rendered = render_with(kind, color, dialect, cols);
-                        assert!(rendered.starts_with(asset));
-                        assert_eq!(rendered.contains("Global Data"), kind == Kind::Help);
-                    }
-                }
+    fn ascii_plain_is_drawn_blueprint_lockup() {
+        let art = render_with(Kind::Lockup, false, Dialect::Ascii, 80);
+        assert!(art.contains("/ __ \\/ __ )"), "missing DBWarp:\n{art}");
+        assert!(art.contains("| __ )| |_   _"), "missing Blueprint:\n{art}");
+        assert!(
+            !art.contains("\\\\"),
+            "chevrons belong to the DBWarp banner:\n{art}"
+        );
+        assert!(!art.contains('\u{2580}'));
+        assert!(!art.contains('\u{1b}'));
+        assert!(!art.contains("Global Data"));
+    }
+
+    #[test]
+    fn drawn_lockup_follows_the_terminal_width() {
+        let rows = |art: &str| art.lines().filter(|line| !line.trim().is_empty()).count();
+        let widest = |art: &str| art.lines().map(|line| line.chars().count()).max().unwrap();
+
+        // One line from 90 columns, stacked from 48, the name as text below that.
+        let wide = render_with(Kind::Lockup, false, Dialect::Auto, WIDE_MIN_COLS);
+        assert_eq!(rows(&wide), 6, "{wide}");
+        let stacked = render_with(Kind::Lockup, false, Dialect::Auto, WIDE_MIN_COLS - 1);
+        assert_eq!(rows(&stacked), 12, "{stacked}");
+        let stacked = render_with(Kind::Lockup, false, Dialect::Auto, STACKED_MIN_COLS);
+        assert_eq!(rows(&stacked), 12, "{stacked}");
+        let text = render_with(Kind::Lockup, false, Dialect::Auto, STACKED_MIN_COLS - 1);
+        assert_eq!(text.trim(), NAME);
+        let text = render_with(Kind::Help, false, Dialect::Auto, 20);
+        assert_eq!(text.trim(), NAME);
+
+        // Each drawing fits the narrowest terminal that is given it.
+        assert!(visible_width(WIDE_PLAIN) <= WIDE_MIN_COLS);
+        assert!(visible_width(STACKED_PLAIN) <= STACKED_MIN_COLS);
+        for cols in [
+            STACKED_MIN_COLS - 1,
+            STACKED_MIN_COLS,
+            80,
+            WIDE_MIN_COLS,
+            200,
+        ] {
+            for kind in [Kind::Lockup, Kind::Help] {
+                let art = render_with(kind, false, Dialect::Auto, cols);
+                assert!(
+                    widest(&art) <= cols.max(NAME.len()),
+                    "{cols} columns:\n{art}"
+                );
             }
         }
     }
 
     #[test]
-    fn half_plain_is_half_block_art() {
-        let art = render_with(Kind::Lockup, false, Dialect::Half, 80);
-        assert!(art.contains('\u{2580}'), "missing half-block:\n{art}");
-        assert!(!art.contains('\u{1b}'));
-    }
-
-    #[test]
-    fn blocks_plain_uses_shade_ramp() {
-        let art = render_with(Kind::Lockup, false, Dialect::Blocks, 80);
-        assert!(
-            art.contains('░') || art.contains('█'),
-            "missing blocks:\n{art}"
+    fn compact_help_centres_each_line_and_omits_a_tagline_that_cannot_fit() {
+        let art = render_with(Kind::Help, false, Dialect::Auto, 40);
+        let lines = art
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            lines,
+            [
+                "            DBWarp Blueprint",
+                "       Global Data · Local Speeds"
+            ]
         );
-        assert!(!art.contains('\u{1b}'));
+
+        let narrow = render_with(Kind::Help, false, Dialect::Auto, 20);
+        assert_eq!(narrow.trim(), NAME);
+        assert!(!narrow.contains("Global Data"));
     }
 
     #[test]
-    fn ascii_plain_is_drawn_slant_lockup() {
-        let art = render_with(Kind::Lockup, false, Dialect::Ascii, 80);
-        assert!(art.contains("____"), "missing wordmark:\n{art}");
-        assert!(art.contains("\\\\"), "missing chevrons:\n{art}");
-        assert!(!art.contains('\u{2580}'));
-        assert!(!art.contains('\u{1b}'));
-        assert!(!art.contains("Global Data"));
+    fn colour_lockups_draw_exactly_the_plain_text() {
+        let strip = |art: &str| {
+            let mut out = String::new();
+            let mut chars = art.chars();
+            while let Some(ch) = chars.next() {
+                if ch == '\u{1b}' {
+                    for end in chars.by_ref() {
+                        if end.is_ascii_alphabetic() {
+                            break;
+                        }
+                    }
+                } else {
+                    out.push(ch);
+                }
+            }
+            out
+        };
+        assert_eq!(strip(WIDE_ANSI), WIDE_PLAIN);
+        assert_eq!(strip(STACKED_ANSI), STACKED_PLAIN);
+        for cols in [40, 60, 100] {
+            for kind in [Kind::Lockup, Kind::Help] {
+                let colour = render_with(kind, true, Dialect::Auto, cols);
+                assert!(
+                    colour.contains("\u{1b}[38;2;56;189;248m"),
+                    "no Sky at {cols}"
+                );
+                assert_eq!(
+                    strip(&colour),
+                    render_with(kind, false, Dialect::Auto, cols)
+                );
+            }
+        }
     }
 
     #[test]
@@ -391,19 +439,20 @@ mod tests {
 
     #[test]
     fn help_kind_appends_canonical_tagline() {
-        let art = render_with(Kind::Help, false, Dialect::Blocks, 80);
-        assert!(art.contains("Global Data"));
-        assert!(art.contains("Local Speeds"));
-        let lockup = render_with(Kind::Lockup, false, Dialect::Blocks, 80);
-        assert!(!lockup.contains("Global Data"));
+        for cols in [40, 80, 120] {
+            let art = render_with(Kind::Help, false, Dialect::Auto, cols);
+            assert!(art.contains("Global Data · Local Speeds"), "{art}");
+            let lockup = render_with(Kind::Lockup, false, Dialect::Auto, cols);
+            assert!(!lockup.contains("Global Data"), "{lockup}");
+        }
     }
 
     #[test]
-    fn colour_half_uses_truecolour_csi() {
-        let art = render_with(Kind::Help, true, Dialect::Half, 80);
-        assert!(art.contains("\u{1b}[38;2;"));
-        assert!(art.contains("\u{1b}[48;2;"));
-        assert!(art.contains("45;212;191"));
+    fn colour_lockup_uses_the_brand_truecolours() {
+        let art = render_with(Kind::Help, true, Dialect::Auto, 80);
+        assert!(art.contains("\u{1b}[38;2;45;212;191m"), "Warp teal");
+        assert!(art.contains("\u{1b}[38;2;56;189;248m"), "Blueprint Sky");
+        assert!(art.contains("\u{1b}[38;2;231;236;243m"), "DB ice");
     }
 
     #[test]
@@ -414,23 +463,5 @@ mod tests {
         assert_eq!(dialect_from_args(&args), Dialect::Braille);
         let args = ["x".into(), "--help".into()];
         assert_eq!(dialect_from_args(&args), Dialect::Auto);
-    }
-
-    #[test]
-    fn narrow_terminal_selects_compact_lockup() {
-        let compact = render_with(Kind::Lockup, false, Dialect::Half, 56);
-        let standard = render_with(Kind::Lockup, false, Dialect::Half, 80);
-        let compact_width = compact
-            .lines()
-            .map(|line| line.chars().count())
-            .max()
-            .unwrap();
-        let standard_width = standard
-            .lines()
-            .map(|line| line.chars().count())
-            .max()
-            .unwrap();
-        assert!(compact_width < standard_width);
-        assert!(compact_width <= 56);
     }
 }

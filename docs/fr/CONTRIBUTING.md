@@ -16,8 +16,7 @@ Suivez [SUPPORT.md](SUPPORT.md) pour signaler un problème sans risque et
 
 ## Préparer un changement
 
-- Utilisez la chaîne d’outils figée et les dépendances verrouillées décrites
-  dans [BUILD.md](BUILD.md).
+- Comme indiqué dans [BUILD.md](BUILD.md), utilisez les dépendances verrouillées et un compilateur Rust dont la version atteint au moins la valeur de `rust-version` dans `Cargo.toml`.
 - Limitez les changements au sujet traité et ajoutez des tests de
   non-régression pour le comportement modifié.
 - N’incluez jamais de données client, d’informations d’identification, de
@@ -36,7 +35,7 @@ Suivez [SUPPORT.md](SUPPORT.md) pour signaler un problème sans risque et
 
 ## Vérifications locales
 
-Depuis le dépôt source, avec la chaîne d’outils figée installée :
+Depuis le dépôt source, avec un compilateur Rust installé dont la version atteint au moins la valeur de `rust-version` dans `Cargo.toml` :
 
 ```bash
 cargo fmt --all --check

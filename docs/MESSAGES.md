@@ -50,7 +50,7 @@ Message text must not include secrets or unredacted connection URIs.
 | `DBP1006E` | Structured-file compression sampling requested without explicit `--yes`. |
 | `DBP1007E` | Explicit length-fidelity mode requested for an engine that does not support it. |
 | `DBP1008E` | `--preserve-exact-lengths` conflicts with strict length fidelity. |
-| `DBP1009E` | Exact sampled-length fidelity requested without explicit `--yes`. |
+| `DBP1009E` | Exact sampled-length fidelity may expose more precise source statistics and requires explicit `--yes`. |
 | `DBP1010E` | Embedded localization catalog is incomplete or inconsistent. |
 | `DBP1011E` | Command-line arguments are invalid. |
 | `DBP1012E` | A supported database connection URI is malformed. |
@@ -94,7 +94,7 @@ Message text must not include secrets or unredacted connection URIs.
 | `DBP1410W` | An optional artifact catalog was unavailable, so completeness is explicitly reduced. |
 | `DBP1411W` | Topology evidence is unavailable; deployment and local role remain unknown. |
 | `DBP1412W` | A distributed or sharded layout was detected but complete aggregate sizing was unavailable. |
-| `DBP1413W` | Dataset table, row, or byte coverage is incomplete or unknown. |
+| `DBP1413W` | Dataset table, row, or byte coverage is incomplete or unknown; totals must not be treated as the full dataset. |
 | `DBP1414W` | Bundle source relationship is unknown, so cross-source arithmetic is unsafe. |
 | `DBP1415W` | Declared replicas disagree; one deterministic representative was retained without averaging. |
 | `DBP1416W` | A shard group is incomplete and contributes no aggregate totals. |
@@ -109,14 +109,16 @@ Message text must not include secrets or unredacted connection URIs.
 | `DBP1425W` | SQL Server reported an active row-security filter; Tier-2 sampling was deliberately skipped rather than measuring a filtered subset. |
 | `DBP1426E` | Oracle Basic capture failed during configuration, SQL*Plus start, owner resolution, capture, or mapping. |
 | `DBP1427W` | Oracle SQL*Plus client-version provenance could not be fully attested; capture continued with an explicit limitation. |
-| `DBP1428W` | Oracle Basic stopped before every intended catalogue query completed; the tables, columns, rows, and sizes already read were kept and the Blueprint is marked incomplete. |
-| `DBP1429W` | Oracle Basic kept its core table, column, row, and size data while one or more additional catalogue queries were unavailable. |
+| `DBP1428W` | Oracle Basic stopped before every intended catalogue query completed. Only catalogue data read before the stop is available; required data is checked separately before a Blueprint is written. |
+| `DBP1429W` | One or more optional Oracle Basic catalogue queries were unavailable. This alone does not prevent a Blueprint; required catalogue data is checked separately. |
 | `DBP1430W` | Oracle Basic published its Blueprint but could not write the optional offline stream file. |
+| `DBP1431W` | One or more Oracle owners were omitted because their required table or column catalogue data was unavailable. The warning gives the number omitted; other readable owners remain in the Blueprint. |
 | `DBP1501E` | Structured-file capture boundary failed. |
 | `DBP1502E` | Blueprint or bundle output failed. |
 | `DBP1503E` | PowerPoint deck generation failed. |
 | `DBP1504W` | Audit log could not be written. |
 | `DBP1505E` | The Oracle Basic offline stream failed its file-permission, size-limit, checksum, query-set, or catalogue-shape validation. |
+| `DBP1506W` | The Blueprint was written, but its optional PowerPoint deck could not be created or written. The warning names the deck path and includes the underlying error. |
 | `DBP1601E` | Credential acquisition failed. |
 | `DBP1602E` | TLS configuration failed. |
 | `DBP1603E` | Database username acquisition failed. |

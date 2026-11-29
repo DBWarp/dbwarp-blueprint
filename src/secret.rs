@@ -123,8 +123,8 @@ pub fn sensitive_file_mode_warning(_path: &Path, _label: &str) -> Option<String>
 #[cfg(not(unix))]
 pub fn sensitive_file_mode_warning(path: &Path, label: &str) -> Option<String> {
     // Windows ACLs require a different API surface (for example WinAPI
-    // GetSecurityInfo). Until ACL-aware enforcement ships, retain an explicit
-    // warning in the audit after the file operation itself has succeeded.
+    // GetSecurityInfo). This path therefore retains an explicit warning in the
+    // audit after the file operation itself has succeeded.
     Some(crate::i18n::format(
         "security.mode_check_noop",
         &[

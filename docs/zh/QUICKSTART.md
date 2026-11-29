@@ -89,8 +89,8 @@ printf '%s' 'DOMAIN\migration_user' > /etc/dbwarp/db.user
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -172,8 +172,7 @@ Tier 2 将有界行样本读入内存，计算压缩、NULL 密度、基数/频�
   --measure-compression --yes \
   --out blueprint.toml \
   --deck blueprint.pptx \
-  --audit-log blueprint.audit.txt \
-  --yes
+  --audit-log blueprint.audit.txt
 ```
 
 也可在审阅后生成，不连接数据库：
@@ -216,9 +215,9 @@ blueprint.toml
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
-less customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
+less blueprint-bundle.packed.toml
 ```
 
 捆绑包元数据会保留批处理清单中选择的源 ID、标签和数据集组 ID。请使用匿名值，
@@ -226,6 +225,7 @@ less customer-blueprint-bundle.packed.toml
 
 如果您的数据库数量较多，或者有多个 Parquet 或 Avro 数据集，或者您只想共享部分源数据库或表，请参阅[批量收集和蓝图包](BATCH_AND_BUNDLES.md)。
 
+<a id="review-and-share"></a>
 ### 审阅与分享
 
 默认只分享已审阅的 `blueprint.toml` 或打包后的捆绑包。演示文稿只有在其内容和保密级别经过审阅，并依据组织政策单独获批后，才可一并提供。

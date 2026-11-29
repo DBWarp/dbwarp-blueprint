@@ -16,22 +16,28 @@
 //!     `--i-know-what-im-doing` is also passed.
 //!   * PostgreSQL/MySQL support multi-cert PEM bundles and mTLS via
 //!     `--tls-cert PATH` + `--tls-key PATH`.
-//!   * SQL Server uses native roots by default, accepts one explicit CA, checks
-//!     hostnames in both verifying modes, and rejects client-certificate auth.
+//!   * SQL Server uses native roots by default, accepts an explicit PEM bundle
+//!     or DER certificate, checks hostnames in both verifying modes, and
+//!     rejects client-certificate auth.
 
 use std::fs::File;
-use std::io::BufReader;
+use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{anyhow, bail, Context, Result};
 use rustls::client::danger::{ServerCertVerified, ServerCertVerifier};
-use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
+use rustls::pki_types::{
+    pem::{Error as PemError, PemObject},
+    CertificateDer, PrivateKeyDer, ServerName, UnixTime,
+};
 use rustls::{
     CertificateError, ClientConfig, DigitallySignedStruct, Error as RustlsError, RootCertStore,
     SignatureScheme,
 };
+
+const UTF8_BOM: &[u8] = &[0xef, 0xbb, 0xbf];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TlsMode {
@@ -209,22 +215,12 @@ pub fn build_client_config(p: &TlsParams) -> Result<Option<(Arc<ClientConfig>, b
 
     if let Some(ca_path) = &p.ca_bundle {
         // Load ONLY the supplied CA bundle. Restrictive-CA semantics.
-        let mut rd = BufReader::new(
-            File::open(ca_path)
-                .with_context(|| format!("opening --tls-ca '{}'", ca_path.display()))?,
-        );
-        let mut added = 0usize;
-        for cert in rustls_pemfile::certs(&mut rd) {
-            let cert = cert.with_context(|| {
-                format!(
-                    "parsing PEM certificate in --tls-ca '{}'",
-                    ca_path.display()
-                )
-            })?;
+        let certificates = read_ca_pem_certificates(ca_path)?;
+        let added = certificates.len();
+        for cert in certificates {
             roots
                 .add(cert)
                 .map_err(|e| anyhow!("rustls rejected certificate in --tls-ca: {e}"))?;
-            added += 1;
         }
         if added == 0 {
             bail!("--tls-ca '{}' contained no certificates", ca_path.display());
@@ -276,12 +272,11 @@ pub fn build_client_config(p: &TlsParams) -> Result<Option<(Arc<ClientConfig>, b
     Ok(Some((Arc::new(cfg), ca_only)))
 }
 
-/// Validate the narrower CA-file contract exposed by tiberius.
+/// Validate the CA-file contract exposed by tiberius.
 ///
-/// Unlike the PostgreSQL/MySQL connector, tiberius accepts one explicit CA
-/// certificate rather than a bundle. It also selects parsers by extension, so
-/// reject inputs here before connection setup can misclassify them as a
-/// generic database failure.
+/// The driver selects PEM or DER parsing by extension. Validate the whole
+/// supplied trust set here so connection setup cannot misclassify an input
+/// error as a generic database failure.
 pub fn validate_mssql_ca(p: &TlsParams) -> Result<()> {
     let Some(ca_path) = p.ca_bundle.as_ref() else {
         return Ok(());
@@ -291,43 +286,57 @@ pub fn validate_mssql_ca(p: &TlsParams) -> Result<()> {
         .and_then(|value| value.to_str())
         .unwrap_or_default()
         .to_ascii_lowercase();
-    if !matches!(extension.as_str(), "pem" | "crt") {
+    if !matches!(extension.as_str(), "pem" | "crt" | "der") {
         bail!(
-            "SQL Server --tls-ca '{}' must use a .pem or .crt file containing exactly one certificate",
+            "SQL Server --tls-ca '{}' must use a .pem, .crt, or .der certificate file",
             ca_path.display()
         );
     }
-    let mut reader = BufReader::new(
-        File::open(ca_path)
-            .with_context(|| format!("opening SQL Server --tls-ca '{}'", ca_path.display()))?,
-    );
-    let certificates = rustls_pemfile::certs(&mut reader)
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .with_context(|| format!("parsing SQL Server --tls-ca '{}'", ca_path.display()))?;
-    if certificates.len() != 1 {
+    let bytes = std::fs::read(ca_path)
+        .with_context(|| format!("opening SQL Server --tls-ca '{}'", ca_path.display()))?;
+    let certificates = if extension == "der" {
+        if bytes.is_empty() {
+            Vec::new()
+        } else {
+            vec![CertificateDer::from(bytes)]
+        }
+    } else {
+        read_pem_certificates(strip_utf8_bom(&bytes))
+            .with_context(|| format!("parsing SQL Server --tls-ca '{}'", ca_path.display()))?
+    };
+    if certificates.is_empty() {
         bail!(
-            "SQL Server --tls-ca '{}' must contain exactly one certificate (found {})",
-            ca_path.display(),
-            certificates.len()
+            "SQL Server --tls-ca '{}' contained no certificates",
+            ca_path.display()
         );
     }
-    let certificate = certificates
-        .into_iter()
-        .next()
-        .ok_or_else(|| anyhow!("SQL Server --tls-ca contained no certificate"))?;
     let mut roots = RootCertStore::empty();
-    roots
-        .add(certificate)
-        .map_err(|error| anyhow!("rustls rejected SQL Server --tls-ca: {error}"))?;
+    for certificate in certificates {
+        roots
+            .add(certificate)
+            .map_err(|error| anyhow!("rustls rejected SQL Server --tls-ca: {error}"))?;
+    }
     Ok(())
 }
 
+/// Read every certificate in a PEM `--tls-ca` file. One leading
+/// UTF-8 byte-order mark is ignored, as for SQL Server, so a bundle saved by a
+/// Windows editor keeps its first certificate.
+fn read_ca_pem_certificates(path: &Path) -> Result<Vec<CertificateDer<'static>>> {
+    let bytes =
+        std::fs::read(path).with_context(|| format!("opening --tls-ca '{}'", path.display()))?;
+    read_pem_certificates(strip_utf8_bom(&bytes))
+        .with_context(|| format!("parsing PEM certificate in --tls-ca '{}'", path.display()))
+}
+
+fn strip_utf8_bom(bytes: &[u8]) -> &[u8] {
+    bytes.strip_prefix(UTF8_BOM).unwrap_or(bytes)
+}
+
 fn load_cert_chain(path: &Path) -> Result<Vec<CertificateDer<'static>>> {
-    let mut rd = BufReader::new(
-        File::open(path).with_context(|| format!("opening --tls-cert '{}'", path.display()))?,
-    );
-    let chain = rustls_pemfile::certs(&mut rd)
-        .collect::<std::result::Result<Vec<_>, _>>()
+    let rd =
+        File::open(path).with_context(|| format!("opening --tls-cert '{}'", path.display()))?;
+    let chain = read_pem_certificates(rd)
         .with_context(|| format!("parsing --tls-cert '{}'", path.display()))?;
     if chain.is_empty() {
         bail!("--tls-cert '{}' contained no certificates", path.display());
@@ -336,16 +345,26 @@ fn load_cert_chain(path: &Path) -> Result<Vec<CertificateDer<'static>>> {
 }
 
 fn load_private_key(path: &Path) -> Result<PrivateKeyDer<'static>> {
-    let mut rd = BufReader::new(
-        File::open(path).with_context(|| format!("opening --tls-key '{}'", path.display()))?,
-    );
+    let rd = File::open(path).with_context(|| format!("opening --tls-key '{}'", path.display()))?;
     // Accept any of: PKCS8, RSA, SEC1, generic.
-    match rustls_pemfile::private_key(&mut rd)
+    match read_pem_private_key(rd)
         .with_context(|| format!("parsing --tls-key '{}'", path.display()))?
     {
         Some(k) => Ok(k),
         None => bail!("--tls-key '{}' contained no private key", path.display()),
     }
+}
+
+fn read_pem_certificates(
+    reader: impl Read,
+) -> std::result::Result<Vec<CertificateDer<'static>>, PemError> {
+    CertificateDer::pem_reader_iter(reader).collect()
+}
+
+fn read_pem_private_key(
+    reader: impl Read,
+) -> std::result::Result<Option<PrivateKeyDer<'static>>, PemError> {
+    PrivateKeyDer::pem_reader_iter(reader).next().transpose()
 }
 
 /// A certificate verifier that accepts any cert. Used only with
@@ -469,9 +488,7 @@ impl WebPkiServerVerifierWrapper {
     fn new(ca_bundle: &Option<PathBuf>, _mode: TlsMode) -> Result<Arc<dyn ServerCertVerifier>> {
         let mut roots = RootCertStore::empty();
         if let Some(p) = ca_bundle {
-            let mut rd = BufReader::new(File::open(p)?);
-            for cert in rustls_pemfile::certs(&mut rd) {
-                let cert = cert?;
+            for cert in read_ca_pem_certificates(p)? {
                 roots
                     .add(cert)
                     .map_err(|e| anyhow!("rustls rejected --tls-ca cert: {e}"))?;
@@ -489,6 +506,29 @@ impl WebPkiServerVerifierWrapper {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const TEST_CA_PEM: &[u8] = b"-----BEGIN CERTIFICATE-----\n\
+MIIBtjCCAVugAwIBAgITBmyf1XSXNmY/Owua2eiedgPySjAKBggqhkjOPQQDAjA5\n\
+MQswCQYDVQQGEwJVUzEPMA0GA1UEChMGQW1hem9uMRkwFwYDVQQDExBBbWF6b24g\n\
+Um9vdCBDQSAzMB4XDTE1MDUyNjAwMDAwMFoXDTQwMDUyNjAwMDAwMFowOTELMAkG\n\
+A1UEBhMCVVMxDzANBgNVBAoTBkFtYXpvbjEZMBcGA1UEAxMQQW1hem9uIFJvb3Qg\n\
+Q0EgMzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABCmXp8ZBf8ANm+gBG1bG8lKl\n\
+ui2yEujSLtf6ycXYqm0fc4E7O5hrOXwzpcVOho6AF2hiRVd9RFgdszflZwjrZt6j\n\
+QjBAMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgGGMB0GA1UdDgQWBBSr\n\
+ttvXBp43rDCGB5Fwx5zEGbF4wDAKBggqhkjOPQQDAgNJADBGAiEA4IWSoxe3jfkr\n\
+BqWTrBqYaGFy+uGh0PsceGCmQ5nFuMQCIQCcAu/xlJyzlvnrxir4tiz+OpAUFteM\n\
+YyRIHN8wfdVoOw==\n\
+-----END CERTIFICATE-----\n";
+
+    fn write_test_ca(name: &str, bytes: &[u8]) -> (PathBuf, PathBuf) {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tmp/tests")
+            .join(format!("mssql-ca-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        (directory, path)
+    }
 
     #[test]
     fn parse_tls_modes() {
@@ -599,9 +639,124 @@ mod tests {
         };
         let error = validate_mssql_ca(&p).expect_err("unsupported CA extension must fail");
         assert!(
-            format!("{error:#}").contains(".pem or .crt"),
+            format!("{error:#}").contains(".pem, .crt, or .der"),
             "unexpected error: {error:#}"
         );
+    }
+
+    #[test]
+    fn mssql_ca_accepts_one_valid_pem_certificate() {
+        let (directory, path) = write_test_ca("ca.pem", TEST_CA_PEM);
+        let p = TlsParams {
+            ca_bundle: Some(path),
+            ..TlsParams::default()
+        };
+        let result = validate_mssql_ca(&p);
+        std::fs::remove_dir_all(directory).unwrap();
+        result.expect("one valid PEM certificate must be accepted");
+    }
+
+    #[test]
+    fn mssql_ca_accepts_a_bom_prefixed_certificate_bundle() {
+        let mut bytes = vec![0xef, 0xbb, 0xbf];
+        bytes.extend_from_slice(TEST_CA_PEM);
+        bytes.extend_from_slice(TEST_CA_PEM);
+        let (directory, bundle) = write_test_ca("bundle.pem", &bytes);
+        let p = TlsParams {
+            ca_bundle: Some(bundle),
+            ..TlsParams::default()
+        };
+        let result = validate_mssql_ca(&p);
+        std::fs::remove_dir_all(directory).unwrap();
+        result.expect("a BOM-prefixed PEM bundle must be accepted for SQL Server");
+    }
+
+    #[test]
+    fn tls_ca_accepts_a_bom_prefixed_certificate() {
+        let mut bytes = UTF8_BOM.to_vec();
+        bytes.extend_from_slice(TEST_CA_PEM);
+        let (directory, path) = write_test_ca("bom-ca.pem", &bytes);
+        let result = read_ca_pem_certificates(&path);
+        std::fs::remove_dir_all(directory).unwrap();
+        let certificates = result.expect("a BOM-prefixed PEM certificate must be accepted");
+        assert_eq!(certificates.len(), 1);
+    }
+
+    #[test]
+    fn tls_ca_accepts_a_bom_prefixed_certificate_bundle() {
+        let mut bytes = UTF8_BOM.to_vec();
+        bytes.extend_from_slice(TEST_CA_PEM);
+        bytes.extend_from_slice(TEST_CA_PEM);
+        let (directory, bundle) = write_test_ca("bom-bundle.pem", &bytes);
+        let result = read_ca_pem_certificates(&bundle);
+        std::fs::remove_dir_all(directory).unwrap();
+        let certificates = result.expect("a BOM-prefixed PEM bundle must be accepted");
+        assert_eq!(certificates.len(), 2);
+    }
+
+    #[test]
+    fn mssql_ca_accepts_a_der_certificate() {
+        let certificate = read_pem_certificates(TEST_CA_PEM).unwrap().pop().unwrap();
+        let (directory, path) = write_test_ca("ca.der", certificate.as_ref());
+        let p = TlsParams {
+            ca_bundle: Some(path),
+            ..TlsParams::default()
+        };
+        let result = validate_mssql_ca(&p);
+        std::fs::remove_dir_all(directory).unwrap();
+        result.expect("a DER certificate must be accepted for SQL Server");
+    }
+
+    #[test]
+    fn mssql_ca_rejects_a_text_marker_on_binary_der() {
+        let certificate = read_pem_certificates(TEST_CA_PEM).unwrap().pop().unwrap();
+        let bytes = [UTF8_BOM, certificate.as_ref()].concat();
+        let (directory, path) = write_test_ca("prefixed.der", &bytes);
+        let result = validate_mssql_ca(&TlsParams {
+            ca_bundle: Some(path),
+            ..TlsParams::default()
+        });
+        std::fs::remove_dir_all(directory).unwrap();
+        assert!(result.is_err(), "DER input must be validated byte for byte");
+    }
+
+    #[test]
+    fn pem_certificate_reader_keeps_all_certificates_and_ignores_other_sections() {
+        let input = b"prefix\n\
+            -----BEGIN PRIVATE KEY-----\nAQID\n-----END PRIVATE KEY-----\n\
+            -----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n\
+            -----BEGIN CERTIFICATE-----\nBAUG\n-----END CERTIFICATE-----\n";
+        let certificates = read_pem_certificates(&input[..]).unwrap();
+        assert_eq!(certificates.len(), 2);
+        assert_eq!(certificates[0].as_ref(), &[1, 2, 3]);
+        assert_eq!(certificates[1].as_ref(), &[4, 5, 6]);
+    }
+
+    #[test]
+    fn pem_private_key_reader_accepts_the_existing_key_formats() {
+        for label in ["RSA PRIVATE KEY", "PRIVATE KEY", "EC PRIVATE KEY"] {
+            let input = format!("-----BEGIN {label}-----\nAQID\n-----END {label}-----\n");
+            let key = read_pem_private_key(input.as_bytes())
+                .unwrap()
+                .expect("key must be found");
+            let expected_variant = match label {
+                "RSA PRIVATE KEY" => matches!(key, PrivateKeyDer::Pkcs1(_)),
+                "PRIVATE KEY" => matches!(key, PrivateKeyDer::Pkcs8(_)),
+                "EC PRIVATE KEY" => matches!(key, PrivateKeyDer::Sec1(_)),
+                _ => unreachable!(),
+            };
+            assert!(expected_variant, "unexpected key variant for {label}");
+            assert_eq!(key.secret_der(), &[1, 2, 3]);
+        }
+    }
+
+    #[test]
+    fn pem_readers_fail_closed_on_malformed_sections() {
+        let malformed = b"-----BEGIN CERTIFICATE-----\nnot-base64!\n";
+        assert!(read_pem_certificates(&malformed[..]).is_err());
+
+        let no_key = b"-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n";
+        assert!(read_pem_private_key(&no_key[..]).unwrap().is_none());
     }
 
     /// `--tls-key` must get the same mode check as `--password-file`.

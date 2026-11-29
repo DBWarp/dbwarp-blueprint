@@ -20,7 +20,7 @@ Wählen Sie einen der vollständigen eingebetteten Sprachkataloge aus, während 
   --out pg-appdb.blueprint.toml --yes
 ```
 
-Setzen Sie für unbeaufsichtigte Läufe `DBWARP_BLUEPRINT_LANG=fr` oder ein übliches Prozessgebietsschema. Ein explizites `--lang` hat immer Vorrang. DBP-Codes und technische Treiberdetails bleiben kanonisch, damit ein lokalisierter Fehler gesucht und an den Support weitergegeben werden kann.
+Für unbeaufsichtigte Ausführungen sollte `DBWARP_BLUEPRINT_LANG=fr` oder die Standard-Locale des Prozesses eingestellt werden. Eine explizite `--lang`-Einstellung hat immer Vorrang. DBP-Codes und Details zu den Low-Level-Treibern bleiben unverändert, sodass ein lokalisierter Fehler in einem Problembericht gesucht und zitiert werden kann (siehe [SUPPORT.md](SUPPORT.md)).
 
 ## Rezept: PostgreSQL mit interner CA
 
@@ -75,11 +75,7 @@ Bei Datenbanken mit Tausenden von Tabellen sollte `--max-wall-secs` bei Bedarf �
   --audit-log mssql-appdb.audit.txt
 ```
 
-TLS-Modi mit Zertifikatsprüfung für SQL Server verwenden den Trust Store des
-Betriebssystems, wenn `--tls-ca` nicht angegeben ist. Eine bereitgestellte
-`.pem`- oder `.crt`-Datei muss genau ein CA-Zertifikat enthalten und ersetzt
-diese Stammzertifikate. Sowohl `verify-ca` als auch `verify-full` prüfen den
-Verbindungshostnamen.
+SQL Server Zertifikatsprüfungs-TLS Modi verwenden den vom Betriebssystem verwalteten Vertrauensspeicher, wenn `--tls-ca` weggelassen wird. Ein bereitgestelltes `.pem` oder `.crt` PEM-Paket oder ein einzelnes `.der`-Zertifikat ersetzt diese Stammzertifikate. Sowohl `verify-ca` als auch `verify-full` validieren den Hostnamen der Verbindung.
 
 ## Rezept: SQL Server mit Entra-ID-Token
 
@@ -104,10 +100,7 @@ az account get-access-token \
   --audit-log mssql-entra.audit.txt
 ```
 
-Azure SQL stellt ein Zertifikat einer öffentlichen CA bereit. Deshalb bleibt
-`--tls-ca` in diesem Rezept ungesetzt und der Trust Store des Betriebssystems
-wird verwendet. Eine angegebene Datei `--tls-ca` ersetzt diesen Trust Store
-durch ein Zertifikat; siehe [TLS](TLS.md).
+Azure SQL präsentiert ein Zertifikat von einer öffentlichen CA, daher lässt diese Anweisung `--tls-ca` ungesetzt und verwendet den vom Betriebssystem bereitgestellten Vertrauensspeicher. Eine bereitgestellte `--tls-ca`-Datei ersetzt diesen Speicher; siehe [TLS](TLS.md).
 
 ## Rezept: Sicherheitsprüfung nur anhand des Katalogs
 
@@ -192,7 +185,7 @@ Wenn die Ausgabe viele Stichproben als verzerrt oder fehlend kennzeichnet, führ
 
 Verwenden Sie ein Batch-Manifest, wenn Sie ein einzelnes Paket für mehrere Datenbanken bereitstellen möchten, das überprüft werden soll.
 
-`customer.batch.toml`:
+`sources.batch.toml`:
 
 ```toml
 [defaults]
@@ -229,8 +222,8 @@ Probelauf:
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -238,8 +231,8 @@ Ausführung:
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -286,14 +279,14 @@ tags = ["lake", "events"]
 Listen Sie nach einem Batch-Lauf die Quellen auf:
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 Eine Quelle extrahieren:
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -302,7 +295,7 @@ Eine Tabelle aus einer Quelle extrahieren:
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```
@@ -315,8 +308,8 @@ Das Arbeitsverzeichnis des Bundles enthält untergeordnete Blueprints und audits
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 Die gepackte Datei behält vom Operator bereitgestellte Quell-IDs, Tags,
@@ -330,7 +323,7 @@ Befolgen Sie die [Anleitung zur Überprüfung und Freigabe](QUICKSTART.md#review
 
 ```text
 blueprint-share/
-  customer-blueprint-bundle.packed.toml
+  blueprint-bundle.packed.toml
 ```
 
 ## Rezept: Offline-Präsentation aus geprüftem TOML

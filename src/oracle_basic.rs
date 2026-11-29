@@ -268,8 +268,11 @@ pub fn map_oracle_basic_capture(
         Some(OracleCaptureAbort::AdapterContractViolated | OracleCaptureAbort::NoLiveSession)
     ) {
         bail!(
-            "Oracle Basic catalog capture cannot be trusted: {:?}",
-            capture.abort
+            "Oracle Basic catalogue capture cannot be trusted (reason={})",
+            capture
+                .abort
+                .map(|reason| reason.token())
+                .unwrap_or("unknown")
         );
     }
     validate_capture_shape_and_scope(capture, owner_scope, server_version)?;
@@ -556,7 +559,7 @@ pub fn map_oracle_basic_capture(
     // evidence is represented by the optional fields below; it must not
     // withdraw a complete floor column inventory.
     // Optional structure families are parsed per owner. A malformed row in
-    // one schema withdraws that schema's refinement evidence; it must not
+    // one schema withdraws that schema's optional evidence; it must not
     // erase the independently readable inventory of another schema.
     let mut indexes = Vec::new();
     let mut index_columns = BTreeMap::new();
@@ -1014,7 +1017,7 @@ pub fn map_oracle_basic_capture(
         let key = (table.owner.clone(), table.name.clone());
         let owner_ordinal = *owner_ordinals
             .get(&table.owner)
-            .context("Oracle table owner is outside the resolved floor scope")?;
+            .context("Oracle table owner is outside the resolved required scope")?;
         let owner_index_catalog_complete = !invalid_index_owners.contains(&table.owner)
             && owner_query_complete(capture, "oracle-indexes", owner_ordinal)
             && owner_query_complete(capture, "oracle-index-columns", owner_ordinal)
@@ -2084,7 +2087,7 @@ fn validate_capture_shape_and_scope(
             .get(outcome.query_id)
             .with_context(|| "Oracle capture contains an unknown query id")?;
         if outcome.view != query.view {
-            bail!("Oracle capture query/view provenance does not match the registry");
+            bail!("Oracle capture query/view provenance does not match the Oracle query set");
         }
         if query.tier != CatalogTier::Basic {
             bail!("Oracle Basic capture contains an above-Basic catalog family");
@@ -2331,7 +2334,7 @@ fn select_oracle_floor(
             .iter()
             .any(|query| query.owner_column.is_none())
     {
-        bail!("The Oracle query set does not define an owner-scoped Blueprint floor");
+        bail!("The Oracle query set does not define owner-scoped required catalogue data");
     }
 
     let mut selected = Vec::<(u32, String)>::new();
@@ -2350,7 +2353,10 @@ fn select_oracle_floor(
         }
     }
     if selected.is_empty() {
-        bail!("Oracle Blueprint floor unavailable; {}", missing.join("; "));
+        bail!(
+            "Required Oracle catalogue data is unavailable; {}",
+            missing.join("; ")
+        );
     }
 
     let ordinal_map = selected
@@ -2380,6 +2386,18 @@ fn select_oracle_floor(
         owner_scope: owner_scope.capture_subset(owners),
         truncated,
     })
+}
+
+pub(crate) fn oracle_floor_dropped_owner_count(
+    capture: &OracleCatalogCapture,
+    owner_scope: &OracleOwnerScope,
+    server_version: OracleVersion,
+) -> Result<usize> {
+    let selected = select_oracle_floor(capture, owner_scope, server_version)?;
+    Ok(owner_scope
+        .owners()
+        .len()
+        .saturating_sub(selected.owner_scope.owners().len()))
 }
 
 fn require_owner_query_complete(
@@ -2469,7 +2487,7 @@ fn parse_oracle_i64(value: &str) -> Result<i64> {
 
 fn oracle_integral_lexeme(value: &str) -> &str {
     // The adapter pins NLS_NUMERIC_CHARACTERS to `.,`, so catalogue numbers
-    // reach the mapper with a dot decimal separator. A trailing comma-zero
+    // reach the collector with a dot decimal separator. A trailing comma-zero
     // group is ambiguous (`42,000` could be read as `42`), so reject it.
     // Every caller reads a semantically integral dictionary field. Accept an
     // Oracle spelling such as `42.000` only when its fractional part is all
@@ -4912,7 +4930,7 @@ pub(crate) mod tests {
         )
         .expect_err("an owner without its table inventory cannot satisfy the floor");
         let message = error.to_string();
-        assert!(message.contains("Oracle Blueprint floor unavailable"));
+        assert!(message.contains("Required Oracle catalogue data is unavailable"));
         assert!(message.contains("owner-1: table and row inventory"));
         assert!(!message.contains("APP"));
     }
@@ -4985,7 +5003,7 @@ pub(crate) mod tests {
                 artifact_detail: ArtifactDetail::None,
             },
         )
-        .expect("the five-view minimum tier must emit the Blueprint floor");
+        .expect("the five-view minimum tier must emit the required Blueprint data");
 
         assert_eq!(blueprint.tables.len(), 1);
         let table = blueprint.tables.values().next().unwrap();
@@ -7401,6 +7419,16 @@ pub(crate) mod tests {
             vec!["APP".into(), "OTHER".into()],
         )
         .unwrap();
+
+        assert_eq!(
+            oracle_floor_dropped_owner_count(
+                &capture,
+                &scope,
+                OracleVersion::from_components(&[21]).unwrap(),
+            )
+            .unwrap(),
+            1
+        );
 
         let blueprint = map_oracle_basic_capture(
             &capture,
@@ -10804,7 +10832,7 @@ pub(crate) mod tests {
                 artifact_detail: ArtifactDetail::None,
             },
         )
-        .expect("bad refinement evidence on an excluded table must degrade, not abort");
+        .expect("bad optional evidence on an excluded table must degrade, not abort");
 
         let table = blueprint.tables.values().next().unwrap();
         assert_eq!(table.counted_in_totals, Some(false));

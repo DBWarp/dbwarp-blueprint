@@ -34,7 +34,7 @@ L'outil lit les entrées sélectionnées par le mode actif :
 | `--password-file PATH` | Si fourni | Lu une fois. Le tampon `Secret` détenu par DBWarp est remis à zéro à sa destruction ; les pilotes peuvent conserver leurs propres copies comme indiqué dans SECURITY.md. Refusé si son mode autorise la lecture par le groupe ou par tous sous Unix. |
 | `--anonymization-key-file PATH` | Si fourni | Clé HMAC de 32 octets ou 64 caractères hexadécimaux que vous détenez. Refusée si elle est lisible par le groupe ou par tous sous Unix. La clé n'est jamais émise. |
 | `--azure-token-file PATH` | Si fourni | Jeton SQL Server Entra ID. Lu une fois ; le tampon `Secret` détenu par DBWarp est remis à zéro à sa destruction. Refusé si son mode autorise la lecture par le groupe ou par tous sous Unix. |
-| `--tls-ca PATH` | Si fourni | Certificat d'autorité de certification PEM approuvé, lu au moment de la connexion. PostgreSQL/MySQL acceptent un bundle ; SQL Server accepte exactement un certificat. Le fichier fourni remplace les certificats racines par défaut du moteur. |
+| `--tls-ca PATH` | Si fourni | Le fichier de CA de confiance est lu au moment de la connexion. PostgreSQL/MySQL acceptent un ensemble PEM ; SQL Server accepte un ensemble PEM ou un certificat DER et ignore une marque d'ordre d'octet de début UTF-8. Le fichier fourni remplace les racines par défaut du moteur. |
 | `--tls-cert PATH` | Si fourni | Certificat TLS client PostgreSQL/MySQL (PEM), lu au moment de la connexion. Refusé pour SQL Server avec `DBP1015E`. |
 | `--tls-key PATH` | Si fourni | Clé TLS client PostgreSQL/MySQL (PEM). Refusée sous Unix si son mode autorise la lecture par le groupe ou par tous. Lue au moment de la connexion et refusée pour SQL Server avec `DBP1015E`. |
 | `--from-toml PATH` | Si fourni | Fichier TOML dbwarp-blueprint existant, lu localement pour créer une présentation sans connexion à une base de données. |
@@ -43,7 +43,7 @@ L'outil lit les entrées sélectionnées par le mode actif :
 | `--batch-manifest PATH` | Si fourni | Manifeste et chaque chemin local d'entrée, d'informations d'identification, de jeton et TLS qu'il référence. |
 | `--bundle-list`, `--bundle-extract`, `--bundle-pack` | Si fourni | TOML du bundle et fichiers Blueprint relatifs nécessaires pour l'affichage, l'extraction ou l'empaquetage. |
 | terminal/console de contrôle (`/dev/tty` sur les systèmes de type Unix) | Si aucune source de mot de passe n'est fournie | Invite sans écho. |
-| (compilation uniquement) `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `.dbwarp-source-revision` dans les releases avec dépendances incluses (vendored), `vendor/*`, `vendor-crates/*` dans les bundles hors ligne | Uniquement lors de l'exécution de `./build.sh` | Entrées de chaîne d'outils, provenance source et compilation Cargo |
+| (compilation uniquement) `release-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `.dbwarp-source-revision` dans les releases avec dépendances incluses (vendored), `vendor/*`, `vendor-crates/*` dans les bundles hors ligne | Uniquement lors de l'exécution de `./build.sh` | Entrées de chaîne d'outils, provenance source et compilation Cargo |
 
 L'application ne possède aucun chemin explicite pour lire :
 - `~/.pgpass`, `~/.my.cnf`, `~/.aws/credentials`, `~/.azure/credentials`
@@ -93,10 +93,7 @@ configuration en dehors de cette liste applicative. Utilisez une trace du
 système d'exploitation si la politique exige un inventaire complet du processus
 et de ses bibliothèques.
 
-Lors de l'exécution de `./build.sh`, le script lit `PINNED_RUST` (remplacement),
-`ALLOW_NETWORK` (autorisation explicite du téléchargement de rustup-init),
-`TARGET` (cible de compilation croisée), ainsi que les variables Cargo/rustup
-standard. Aucune n'est lue par l'outil lui-même à l'exécution.
+Lorsque `./build.sh` s'exécute, il lit `ALLOW_NETWORK` (option pour le téléchargement de rustup-init), `TARGET` (cible de compilation croisée), `DBWARP_BLUEPRINT_FEATURES` (Cargo fonctionnalités à activer), `DBWARP_BLUEPRINT_OFFLINE` (nécessite une compilation hors ligne avec les dépendances fournies), `DBWARP_BLUEPRINT_BUILD_REVISION` et `DBWARP_BLUEPRINT_BUILD_DIRTY` (remplace la révision source et l'état de l'arborescence de travail enregistrés), `CARGO_TARGET_DIR` (où trouver le binaire compilé), `RUSTFLAGS` (étendu avec un indicateur de remappage de chemin), ainsi que les variables Cargo/rustup standard. Aucune de ces données n'est lue par l'outil lui-même au moment de l'exécution.
 
 ## Journal d'audit par exécution
 
@@ -110,7 +107,7 @@ Exemple (Tier 1) :
 === dbwarp-blueprint audit ===
 build_source_revision: 0123456789abcdef0123456789abcdef01234567
 build_source_dirty:    false
-build_toolchain:     1.94.0 (vendored)
+build_toolchain:     1.99.1
 mode:                tier-1
 started_at_unix_ms:  1745596800000
 outcome:             ok
@@ -224,7 +221,7 @@ trust_assertions:
   - the anonymization key and source identifiers are not written to the Blueprint
   - artifact summary stores bounded counts and external-prerequisite classes; no object identities or definitions
   - artifact output excludes source object names, SQL text, endpoints, credentials, keys, certificates, and binaries
-  - credential entered through the Secret wrapper and its buffer is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
+  - credential entered through a protected input buffer that is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
 
 run_duration_ms:    142
 finished_at_unix_ms: 1745596800142
@@ -265,7 +262,7 @@ Le journal d'audit :
   durée varient toujours.
 
 **Émission conditionnelle des assertions de confiance.** La ligne
-« credential entered through the Secret wrapper... » n'est émise que lors des
+« credential entered through a protected input buffer... » n'est émise que lors des
 exécutions où une information d'identification a effectivement été lue. Les
 chemins d'échec qui s'interrompent avant son acquisition (erreurs d'analyse de
 l'URI, refus des mots de passe intégrés à l'URI, simulation, etc.) n'émettent

@@ -1145,51 +1145,51 @@ mod tests {
             .collect();
 
         // Control encoding: text + 9 empty fields per row, tab-separated, LF-terminated.
-        let mut old_buf: Vec<u8> = Vec::with_capacity(64 * 1024);
+        let mut control_buf: Vec<u8> = Vec::with_capacity(64 * 1024);
         for i in 0..1000 {
-            old_buf.extend_from_slice(texts[i]);
+            control_buf.extend_from_slice(texts[i]);
             for _ in 0..9 {
-                old_buf.push(b'\t');
+                control_buf.push(b'\t');
                 // Non-text columns are deliberately empty in the control.
             }
-            old_buf.push(b'\n');
+            control_buf.push(b'\n');
         }
 
         // Probe encoding: each numeric column carries its value.
-        let mut new_rows: Vec<Vec<Cell<'_>>> = Vec::with_capacity(1000);
+        let mut probe_rows: Vec<Vec<Cell<'_>>> = Vec::with_capacity(1000);
         for i in 0..1000 {
             let mut row: Vec<Cell<'_>> = Vec::with_capacity(10);
             row.push(Cell::new(TypeTag::TextUtf8, texts[i]));
             for j in 0..9 {
                 row.push(Cell::new(TypeTag::NumberText, nums[i][j].as_bytes()));
             }
-            new_rows.push(row);
+            probe_rows.push(row);
         }
-        let new_buf = encode_rows(new_rows).unwrap();
+        let probe_buf = encode_rows(probe_rows).unwrap();
 
-        let old_compressed = zstd::encode_all(old_buf.as_slice(), 3).unwrap();
-        let new_compressed = zstd::encode_all(new_buf.as_slice(), 3).unwrap();
-        let old_ratio = old_buf.len() as f64 / old_compressed.len() as f64;
-        let new_ratio = new_buf.len() as f64 / new_compressed.len() as f64;
+        let control_compressed = zstd::encode_all(control_buf.as_slice(), 3).unwrap();
+        let probe_compressed = zstd::encode_all(probe_buf.as_slice(), 3).unwrap();
+        let control_ratio = control_buf.len() as f64 / control_compressed.len() as f64;
+        let probe_ratio = probe_buf.len() as f64 / probe_compressed.len() as f64;
 
         // Diagnostic for failure cases.
         eprintln!(
-            "OLD: {} -> {} bytes, ratio {:.2}",
-            old_buf.len(),
-            old_compressed.len(),
-            old_ratio
+            "CONTROL: {} -> {} bytes, ratio {:.2}",
+            control_buf.len(),
+            control_compressed.len(),
+            control_ratio
         );
         eprintln!(
-            "NEW: {} -> {} bytes, ratio {:.2}",
-            new_buf.len(),
-            new_compressed.len(),
-            new_ratio
+            "PROBE: {} -> {} bytes, ratio {:.2}",
+            probe_buf.len(),
+            probe_compressed.len(),
+            probe_ratio
         );
 
         // Require at least 2× separation.
         assert!(
-            old_ratio > new_ratio * 2.0,
-            "control ratio ({old_ratio:.2}) should be >2× probe ratio ({new_ratio:.2})"
+            control_ratio > probe_ratio * 2.0,
+            "control ratio ({control_ratio:.2}) should be >2× probe ratio ({probe_ratio:.2})"
         );
     }
 }

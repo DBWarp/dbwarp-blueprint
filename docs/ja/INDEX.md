@@ -20,6 +20,7 @@
 - [バッチ収集とBlueprintバンドル](BATCH_AND_BUNDLES.md)
 - [非テーブル成果物インベントリ](ARTIFACT_INVENTORY.md)
 - [データベース権限と権限付与スクリプト](../../sql/grants/README.md)
+- [Oracle Basic カタログ取得プレビューに必要な権限](../../sql/grants/ORACLE_PREVIEW.md)
 
 主要リファレンス:
 

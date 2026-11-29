@@ -34,7 +34,7 @@ La herramienta lee las entradas seleccionadas por el modo activo:
 | `--password-file PATH` | Si se proporciona | Se lee una vez. El búfer `Secret` propiedad de DBWarp se pone a cero al destruirse; los controladores pueden conservar sus propias copias como se documenta en SECURITY.md. Se rechaza si el grupo u otros pueden leerlo en Unix. |
 | `--anonymization-key-file PATH` | Si se proporciona | Una clave HMAC de 32 bytes o 64 caracteres hexadecimales que usted custodia. Se rechaza si el grupo u otros pueden leerla en Unix. La clave nunca se emite. |
 | `--azure-token-file PATH` | Si se proporciona | Token de SQL Server Entra ID. Se lee una vez; el búfer `Secret` propiedad de DBWarp se pone a cero al destruirse. Se rechaza si el grupo u otros pueden leerlo en Unix. |
-| `--tls-ca PATH` | Si se proporciona | CA de confianza en formato PEM que se lee al establecer la conexión. PostgreSQL/MySQL aceptan un paquete; SQL Server acepta exactamente un certificado. El archivo proporcionado sustituye las raíces predeterminadas del motor. |
+| `--tls-ca PATH` | Si se proporciona | El archivo de CA de confianza se lee en el momento de la conexión. PostgreSQL/MySQL acepta un paquete PEM; SQL Server acepta un paquete PEM o un certificado DER e ignora una marca de orden de bytes inicial UTF-8. El archivo proporcionado reemplaza las raíces predeterminadas del motor. |
 | `--tls-cert PATH` | Si se proporciona | Certificado TLS de cliente para PostgreSQL/MySQL (PEM), leído al establecer la conexión. Se rechaza para SQL Server con `DBP1015E`. |
 | `--tls-key PATH` | Si se proporciona | Clave TLS de cliente para PostgreSQL/MySQL (PEM). En Unix se rechaza si el modo permite la lectura al grupo o a otros usuarios. Se lee al establecer la conexión y se rechaza para SQL Server con `DBP1015E`. |
 | `--from-toml PATH` | Si se proporciona | Archivo TOML existente de dbwarp-blueprint, leído localmente para crear una presentación sin conexión a una base de datos. |
@@ -43,7 +43,7 @@ La herramienta lee las entradas seleccionadas por el modo activo:
 | `--batch-manifest PATH` | Si se proporciona | Manifiesto y todas las rutas locales de entrada, credenciales, tokens y TLS que referencia. |
 | `--bundle-list`, `--bundle-extract`, `--bundle-pack` | Si se proporciona | TOML del paquete y archivos Blueprint relativos necesarios para enumerar, extraer o empaquetar. |
 | terminal/consola de control (`/dev/tty` en sistemas tipo Unix) | Si no se proporciona ninguna fuente de contraseña | Solicitud con eco deshabilitado. |
-| (solo durante la compilación) `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `.dbwarp-source-revision` en versiones con dependencias incluidas, `vendor/*`, `vendor-crates/*` en paquetes sin conexión | Solo cuando se ejecuta `./build.sh` | Entradas de toolchain, procedencia del código y compilación Cargo |
+| (solo durante la compilación) `release-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `.dbwarp-source-revision` en versiones con dependencias incluidas, `vendor/*`, `vendor-crates/*` en paquetes sin conexión | Solo cuando se ejecuta `./build.sh` | Entradas de toolchain, procedencia del código y compilación Cargo |
 
 La aplicación no tiene una ruta explícita para leer:
 - `~/.pgpass`, `~/.my.cnf`, `~/.aws/credentials`, `~/.azure/credentials`
@@ -92,10 +92,7 @@ plataforma pueden consultar sus propias variables y configuración fuera de esta
 lista de la aplicación. Use un rastreo del sistema operativo cuando la política
 requiera un inventario completo del proceso y sus bibliotecas.
 
-Cuando se ejecuta `./build.sh`, se leen `PINNED_RUST` (sustitución), `ALLOW_NETWORK`
-(opción explícita para descargar rustup-init), `TARGET` (destino de compilación cruzada), además
-de las variables estándar de cargo/rustup. La propia herramienta no lee ninguna
-de ellas durante la ejecución.
+Cuando `./build.sh` se ejecuta, lee `ALLOW_NETWORK` (opción para la descarga de rustup-init), `TARGET` (destino de compilación cruzada), `DBWARP_BLUEPRINT_FEATURES` (características de Cargo para habilitar), `DBWARP_BLUEPRINT_OFFLINE` (requiere una compilación sin conexión con las dependencias incluidas), `DBWARP_BLUEPRINT_BUILD_REVISION` y `DBWARP_BLUEPRINT_BUILD_DIRTY` (anula la revisión de origen y el estado del árbol de trabajo registrados), `CARGO_TARGET_DIR` (dónde encontrar el binario compilado), `RUSTFLAGS` (extendido con una opción de remapeo de ruta), más las variables estándar Cargo/rustup. Ninguna de estas se lee por la herramienta en sí durante la ejecución.
 
 ## Registro de auditoría de cada ejecución
 
@@ -109,7 +106,7 @@ Ejemplo (nivel 1):
 === dbwarp-blueprint audit ===
 build_source_revision: 0123456789abcdef0123456789abcdef01234567
 build_source_dirty:    false
-build_toolchain:     1.94.0 (vendored)
+build_toolchain:     1.99.1
 mode:                tier-1
 started_at_unix_ms:  1745596800000
 outcome:             ok
@@ -223,7 +220,7 @@ trust_assertions:
   - the anonymization key and source identifiers are not written to the Blueprint
   - artifact summary stores bounded counts and external-prerequisite classes; no object identities or definitions
   - artifact output excludes source object names, SQL text, endpoints, credentials, keys, certificates, and binaries
-  - credential entered through the Secret wrapper and its buffer is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
+  - credential entered through a protected input buffer that is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
 
 run_duration_ms:    142
 finished_at_unix_ms: 1745596800142
@@ -263,7 +260,7 @@ El registro de auditoría:
   tiempo siguen variando.
 
 **Emisión condicional de afirmaciones de confianza.** La línea
-"credential entered through the Secret wrapper..." solo se emite en ejecuciones
+"credential entered through a protected input buffer..." solo se emite en ejecuciones
 en las que realmente se leyó una credencial. Las rutas de error que terminan
 antes de adquirir credenciales (errores al analizar la URI, rechazo de
 contraseñas incrustadas en la URI, simulación, etc.) deliberadamente *no* emiten

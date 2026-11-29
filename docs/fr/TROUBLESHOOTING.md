@@ -10,7 +10,7 @@ Les erreurs commencent par un code de message stable `DBPnnnnS`, par exemple `DB
 
 ## La compilation depuis les sources se termine avec l'état 2 ou 3
 
-`build.sh` se termine avec le code d'erreur 2 lorsque la version de `rustc` installée ne correspond pas à la version spécifiée dans `rust-toolchain.toml` et que l'accès réseau n'a pas été explicitement autorisé. Installez exactement cette version de Rust, ou, après avoir examiné les limites de téléchargement, autorisez le script à récupérer son bootstrap, dont la somme de contrôle est vérifiée :
+`build.sh` se termine avec le code d'erreur 2 lorsqu’aucun `rustc` installé ne répond aux exigences minimales de `rust-version` dans `Cargo.toml` et que l'accès réseau n'a pas été explicitement autorisé. Installez cette version de Rust ou une version ultérieure, ou, après avoir examiné les limites de téléchargement, autorisez le script à installer le compilateur de la version publiée via son processus de démarrage vérifié par checksum :
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -47,7 +47,7 @@ Sous Windows, les variables de langue sont généralement absentes ; passez `--l
 
 ## Largeur ou couleurs de bannière incorrectes
 
-La largeur vient de `COLUMNS` lorsqu'elle est définie, sinon de la console sous Linux et macOS, sinon de 80 colonnes. La capacité couleur vient de `NO_COLOR`, `TERM` et `COLORTERM` ; si `TERM` est absent, ce qui est normal sous Windows, 16 couleurs sont utilisées. Remplacez ce choix avec `--color always`, `--color never` ou définissez `COLUMNS`.
+La largeur vient de `COLUMNS` lorsqu'elle est définie, sinon de la console sous Linux, macOS et Windows, sinon de 80 colonnes. La capacité couleur vient de `NO_COLOR`, `TERM` et `COLORTERM` ; si `TERM` est absent, ce qui est normal sous Windows, 16 couleurs sont utilisées. Remplacez ce choix avec `--color always`, `--color never` ou définissez `COLUMNS`.
 
 ## Le mot de passe dans l'URI est refusé
 
@@ -91,11 +91,7 @@ Si le nom d'hôte du certificat ne correspond pas, corrigez le nom DNS ou le cer
 
 ## Racines de confiance TLS de SQL Server
 
-Pour SQL Server, les modes de vérification des certificats utilisent le magasin
-de confiance du système d'exploitation lorsque `--tls-ca` est omis. Un fichier
-`.pem` ou `.crt` fourni doit contenir exactement un certificat d'autorité de
-certification et remplace ces certificats racines. Le pilote vérifie le nom
-d'hôte de la connexion avec `verify-ca` comme avec `verify-full`.
+Pour SQL Server, les modes de vérification des certificats utilisent le magasin de confiance du système d'exploitation lorsque `--tls-ca` est omis. Un fichier `.pem` ou `.crt` fourni peut contenir un ou plusieurs certificats PEM CA ; un certificat `.der` est également accepté. Le fichier fourni remplace ces racines. Le pilote vérifie le nom d'hôte de la connexion à la fois dans `verify-ca` et `verify-full`.
 
 ## Consentement requis
 

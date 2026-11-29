@@ -5,14 +5,31 @@ fn title_tagline_runs() -> Vec<Run> {
         Some((left, right)) => vec![
             run(left.trim_end(), 1450, true, true, TAGLINE_LIGHT, HEAD),
             run(" · ", 1450, true, true, TAGLINE_SEP, HEAD),
-            run(right.trim_start(), 1450, true, true, CYAN, HEAD),
+            run(right.trim_start(), 1450, true, true, SKY, HEAD),
         ],
         None => vec![run(tagline, 1450, true, true, TAGLINE_LIGHT, HEAD)],
     }
 }
 fn build_title(d: &Deck) -> SlideB {
     let mut s = SlideB::new(Some(INK));
-    s.brand_logo(0.9, 1.15, 0.72, true);
+    s.image(
+        TITLE_LOCKUP_X,
+        TITLE_LOCKUP_Y,
+        TITLE_LOCKUP_H * BLUEPRINT_LOCKUP_ASPECT,
+        TITLE_LOCKUP_H,
+        BLUEPRINT_LOCKUP_DARK_REL,
+        "DBWarp Blueprint logo",
+    );
+    let company_w = FOOTER_LOGO_W * TITLE_COMPANY_LOGO_SCALE;
+    let company_h = FOOTER_LOGO_H * TITLE_COMPANY_LOGO_SCALE;
+    s.image(
+        SLIDE_W as f64 / 914_400.0 - FOOTER_X - company_w,
+        FOOTER_LOGO_Y + (FOOTER_LOGO_H - company_h) / 2.0,
+        company_w,
+        company_h,
+        LOGO_DARK_SMALL_REL,
+        "DBWarp logo",
+    );
     s.text(
         0.93,
         2.02,
@@ -32,7 +49,7 @@ fn build_title(d: &Deck) -> SlideB {
         )],
         "t",
     );
-    s.rect(0.9, 4.25, 2.4, 0.04, Some(CYAN), None, 1.0, None);
+    s.rect(0.9, 4.25, 2.4, 0.04, Some(SKY), None, 1.0, None);
     let tc = if d.totals.table_count > 0 {
         d.totals.table_count
     } else {

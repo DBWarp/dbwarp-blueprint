@@ -550,9 +550,15 @@ fn print_batch_preflight(manifest: &BatchManifest, manifest_path: &Path, out_dir
     preflight_line("preflight.output_directory", out_dir.display());
     preflight_line("preflight.sources", manifest.sources.len());
     for source in &manifest.sources {
+        let compression = source
+            .measure_compression
+            .map_or_else(|| "default".to_string(), |value| value.to_string());
+        let sample_rows = source
+            .sample_rows
+            .map_or_else(|| "default".to_string(), |value| value.to_string());
         eprintln!(
-            "    - id={} kind={} compression={:?} sample_rows={:?}",
-            source.id, source.kind, source.measure_compression, source.sample_rows
+            "    - id={} kind={} compression={compression} sample_rows={sample_rows}",
+            source.id, source.kind
         );
     }
 }

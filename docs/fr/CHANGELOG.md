@@ -9,6 +9,119 @@ Blueprint et l’encodage des échantillons de compression sont des contrats de
 compatibilité distincts ; consultez [FORMAT.md](FORMAT.md) et la
 [mesure de la compression](COMPRESSION_MEASUREMENT.md).
 
+## 1.6.1
+
+### Collecte et corrections pour les opérateurs
+
+- La génération du "deck" vérifie que le chemin PowerPoint est différent du chemin d'entrée ou de sortie Blueprint avant d'écrire l'un ou l'autre fichier.
+- MySQL et SQL Server : les captures de repli génèrent `len_avg = 0` pour les longueurs non mesurées. Les largeurs de colonnes déclarées ne sont plus affichées sous forme de moyennes observées.
+- Les scripts d’octroi de privilèges PostgreSQL renvoient une erreur si le mot de passe du collecteur est vide ou s'il est toujours défini sur la valeur de substitution.
+- PostgreSQL La suppression par défaut utilise la même portée de schéma que la provision. Pour une portée sélectionnée, copiez la liste des schémas séparés par des virgules de chaque niveau dans le script de révocation. Des privilèges supplémentaires, tels que UPDATE, empêchent la suppression et annulent la transaction.
+- Les constructions à partir d'archives sources décompressées indiquent la révision d'origine et un état de l'arborescence de travail inconnu.
+- L'audit enregistre la version du compilateur fournie ou `rustc-unspecified` lorsque la compilation n'en a pas fourni.
+
+### Construire à partir du code source
+
+- Créez les binaires de publication avec Rust 1.99.1 et consignez le compilateur exact dans les informations de provenance de la version. Les compilations ordinaires à partir des sources acceptent un compilateur installé dont la version est au moins celle indiquée dans `Cargo.toml`, sans télécharger le compilateur de publication.
+
+### Informations de type PostgreSQL
+
+- Corrigez la valeur portable du champ `type` pour les colonnes PostgreSQL `timestamp(n) with time zone`, de `timestamp` vers `timestamptz`, conformément à la correspondance existante pour les déclarations `timestamptz` simples. Les comparaisons avec les Blueprints 1.6.0 montreront ce changement de type.
+- Gardez privés les noms de types PostgreSQL définis sur le site, même si un type a été créé dans `pg_catalog` ; les déclarations natives nécessitent une preuve que le type est intégré.
+- Conservez les déclarations du catalogue PostgreSQL pouvant être sérialisées
+  en toute sécurité après nettoyage pour les types intégrés de base, de plage
+  et multiplage, ainsi que pour les types d'extension approuvés `citext`,
+  `vector`, `halfvec`, `sparsevec`, `hstore`, `geometry` et `geography`. Les
+  préfixes de schéma sont supprimés avant l'écriture de la déclaration. Les
+  déclarations canoniques contenant des identifiants entre guillemets,
+  notamment le type intégré `"char"` de PostgreSQL, restent omises.
+- Conservez les domaines, les énumérations, les types composites, les autres extensions et les autres noms de types définis par le site en dehors de Blueprint. Si la requête facultative d'origine du type ne peut pas être complétée, les nouvelles déclarations concernées sont omises sans retirer l'inventaire des tables ou des colonnes. Une ligne facultative illisible omet uniquement les données de cette ligne et laisse les autres données lisibles disponibles. Le catalogue de colonnes obligatoire fournit toujours les déclarations intégrées de temps et d'horodatage.
+- Ajoutez les déclarations PostgreSQL de temps et d’horodatage, en conservant
+  la précision déclarée et l'identité du fuseau horaire, sans conserver les
+  identifiants de la source.
+- Enregistrez les informations structurelles des colonnes PostgreSQL :
+  `type_kind` pour les colonnes de type tableau, domaine, composite, plage et
+  énumération, `member_count` pour le nombre exact de membres de l'énumération, et
+  `domain_has_check`, qui inclut les contraintes CHECK héritées des domaines
+  de base. Les noms de types et les libellés d'énumération ne sont jamais
+  écrits. Si cette requête facultative ne peut pas aboutir, seules ces
+  informations sont omises.
+
+### Sécurité et dépendances
+
+- Cette version met à jour les piles de dépendances d’Arrow, de Parquet, de TLS, du
+  moteur d’exécution asynchrone et de la compression vers les versions
+  compatibles actuelles, avec les
+  avis et les fichiers de licence tiers correspondants. Elle supprime la
+  dépendance `rustls-pemfile` non maintenue en utilisant le support maintenu
+  PEM dans `rustls-pki-types` ; les contrôles des avis de sécurité ne
+  conservent que les exceptions documentées pour les dépendances qui n'ont pas
+  de version corrigée.
+- Faites en sorte que MySQL `verify-ca` classe les échecs rustls liés au nom
+  du certificat selon leur erreur typée. Il vérifie la chaîne CA fournie sans
+  exiger un nom d’hôte correspondant, tandis que tout autre échec de
+  certificat reste fatal.
+
+- Acceptez les fichiers SQL Server CA contenant un ensemble de certificats PEM ou un seul certificat DER. Une marque d'ordre des octets UTF-8 en début de fichier est ignorée pour les fichiers écrits par des versions antérieures de Windows PowerShell.
+- Blueprint accepte désormais les fichiers CA de PostgreSQL et de MySQL commençant par une marque d’ordre des octets UTF-8, comme il le faisait déjà pour SQL Server.
+
+### Cœur Blueprint partagé
+
+- La bibliothèque Blueprint partagée, qui lit et valide les fichiers
+  Blueprint, a reçu des corrections internes. La sortie Blueprint du CLI n'est
+  pas modifiée par celles-ci.
+
+### Pack de capture Oracle en préversion
+
+- Les scripts de capture Oracle Basic DBA ont été modifiés dans cette version, de sorte que leur empreinte de script enregistrée a changé. Utilisez le pack de capture fourni avec 1.6.1. Un spool capturé avec une version antérieure du pack est refusé avec `DBP1505E` et doit être capturé à nouveau.
+
+### Présentation
+
+- Mettez à jour la diapositive de titre avec le logo DBWarp Blueprint, la
+  couleur d'accentuation Blueprint Sky et le logo DBWarp en bas à droite. Les
+  autres diapositives conservent la palette de couleurs actuelle de
+  l'entreprise.
+- Placez la signature DBWarp Blueprint dans le pied de page de chaque
+  diapositive de contenu, à la même taille que la marque précédente.
+
+### Terminal
+
+- Le logo du terminal est désormais la signature DBWarp Blueprint, choisie
+  selon la largeur : sur une ligne à partir de 90 colonnes, avec DBWarp
+  au-dessus de Blueprint à partir de 48 colonnes, puis sous forme de texte
+  simple dans les terminaux plus étroits. La largeur est lue depuis la console
+  sous Windows, Linux et macOS.
+- `--help` et `--version` affichent le logo uniquement lorsque leur sortie est
+  envoyée vers un terminal. Une sortie redirigée ou capturée ne contient donc
+  que du texte. `--banner` affiche toujours le logo.
+- Les rendus échantillonnés `half`, `blocks` et `braille` du logo DBWarp sont
+  retirés. `--banner-mode` accepte toujours ces valeurs ; chacune affiche la
+  signature DBWarp Blueprint.
+
+### Environnement source SQL Server
+
+- Demandez les informations facultatives sur la capacité du système
+  d’exploitation SQL Server pour chaque mode de détail d’artefact autre que
+  `none` : `summary`, `graph` et `analyzed`. Avec
+  `--artifact-detail none`, la capacité n’est pas demandée. Une DMV indisponible réduit
+  uniquement les informations complémentaires sur l’environnement source.
+
+### Formulation pour les opérateurs et les présentations
+
+- Utilisez des jetons de motif stables et sans identifiant pour les échecs de
+  la préversion Oracle, plutôt que des noms de diagnostic propres à
+  l’implémentation. Simplifiez les avertissements Oracle, l’aide de la CLI,
+  les métadonnées de la présentation et la diapositive sur la confiance afin
+  qu’ils décrivent le comportement visible par l’opérateur plutôt que des
+  types ou méthodes d’implémentation internes.
+
+
+- Conservez un Blueprint terminé lorsque son deck PowerPoint facultatif ne peut
+  pas être écrit. La commande signale `DBP1506W` et se termine avec succès.
+- Signalez `DBP1431W` lorsque les données requises du catalogue omettent un ou
+  plusieurs propriétaires Oracle sélectionnés, tout en conservant tous les
+  propriétaires lisibles.
+
 ## 1.6.0
 
 ### Schéma Blueprint v7

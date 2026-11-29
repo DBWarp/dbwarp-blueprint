@@ -5,7 +5,9 @@
 //! require the explicit `--acknowledge-oracle-preview` flag.
 
 use super::*;
-use crate::oracle_basic::{map_oracle_basic_capture, OracleBasicOptions};
+use crate::oracle_basic::{
+    map_oracle_basic_capture, oracle_floor_dropped_owner_count, OracleBasicOptions,
+};
 use crate::oracle_offline::{
     read_oracle_basic_stream, write_oracle_basic_stream, OracleBasicOfflineInputKind,
 };
@@ -202,7 +204,12 @@ pub(super) fn run_oracle_live(cli: &Cli, audit: &mut AuditLog, uri: &str) -> Res
         },
         limits,
     )
-    .map_err(|failure| anyhow!("DBP1426E Oracle SQL*Plus startup or probe failed: {failure:?}"))?;
+    .map_err(|failure| {
+        anyhow!(
+            "DBP1426E Oracle SQL*Plus startup or probe failed (reason={})",
+            failure.token()
+        )
+    })?;
     drop(secret);
     audit.connection.uri_redacted = endpoint.redacted_uri();
     audit.record_database_principals(
@@ -220,7 +227,12 @@ pub(super) fn run_oracle_live(cli: &Cli, audit: &mut AuditLog, uri: &str) -> Res
     let request = oracle_request(OracleProviderKind::Sqlplus, cli.artifact_detail);
     let negotiated =
         negotiate_oracle_capabilities(&request, probed.declaration(), probed.evidence()).map_err(
-            |failure| anyhow!("DBP1426E Oracle SQL*Plus capability admission failed: {failure:?}"),
+            |failure| {
+                anyhow!(
+                    "DBP1426E Oracle SQL*Plus capability check failed (reason={})",
+                    failure.token()
+                )
+            },
         )?;
     record_oracle_provider_proof(audit, &negotiated);
     let selection = if cli.schema.is_empty() {
@@ -229,7 +241,12 @@ pub(super) fn run_oracle_live(cli: &Cli, audit: &mut AuditLog, uri: &str) -> Res
         OracleOwnerSelection::Selected(cli.schema.clone())
     };
     let provisional = OracleOwnerScope::provisional(&selection, probed.effective_principal())
-        .map_err(|failure| anyhow!("DBP1426E Oracle owner selection is invalid: {failure:?}"))?;
+        .map_err(|failure| {
+            anyhow!(
+                "DBP1426E Oracle owner selection is invalid (reason={})",
+                failure.token()
+            )
+        })?;
     // Capture provenance starts only after the live session and its effective
     // identity have been established. --generated-at pins deterministic
     // Blueprint output; it must never rewrite when the database was observed.
@@ -242,6 +259,11 @@ pub(super) fn run_oracle_live(cli: &Cli, audit: &mut AuditLog, uri: &str) -> Res
         probed.effective_principal(),
         &provisional,
     )?;
+    record_oracle_dropped_owner_warning(
+        audit,
+        oracle_floor_dropped_owner_count(&capture, &scope, probed.server_version())
+            .context("DBP1426E checking required Oracle catalogue data")?,
+    );
     let blueprint = map_oracle_basic_capture(
         &capture,
         &scope,
@@ -333,7 +355,10 @@ pub(super) fn run_oracle_offline(cli: &Cli, audit: &mut AuditLog, path: &Path) -
     let request = oracle_request(OracleProviderKind::Offline, decoded.artifact_detail);
     let negotiated =
         negotiate_oracle_capabilities(&request, &declaration, &evidence).map_err(|failure| {
-            anyhow!("DBP1505E Oracle offline capability admission failed: {failure:?}")
+            anyhow!(
+                "DBP1505E Oracle offline capability check failed (reason={})",
+                failure.token()
+            )
         })?;
     record_oracle_provider_proof(audit, &negotiated);
     audit.trust_assertions.push(format!(
@@ -367,10 +392,15 @@ pub(super) fn run_oracle_offline(cli: &Cli, audit: &mut AuditLog, path: &Path) -
         &decoded.capturing_principal,
         &decoded.capturing_principal,
         None,
-        "capturing Oracle session principal came from the offline capture; conversion used the separately recorded local process",
+        "session principal taken from the offline capture; the converting process identity is recorded separately",
     );
     audit.record_database_identity(&decoded.database_identity);
     record_oracle_capture_audit(audit, &decoded.capture);
+    record_oracle_dropped_owner_warning(
+        audit,
+        oracle_floor_dropped_owner_count(&decoded.capture, &decoded.scope, decoded.server_version)
+            .context("DBP1505E checking required offline Oracle catalogue data")?,
+    );
     let blueprint = map_oracle_basic_capture(
         &decoded.capture,
         &decoded.scope,
@@ -415,9 +445,7 @@ fn require_preview_acknowledgement(cli: &Cli) -> Result<()> {
 
 fn validate_oracle_common_options(cli: &Cli, offline: bool) -> Result<()> {
     if cli.measure_compression {
-        bail!(
-            "DBP1426E Oracle 1.6 preview is Basic catalogue-only and does not sample customer rows"
-        );
+        bail!("DBP1426E Oracle 1.6 preview is Basic catalogue-only and does not sample table rows");
     }
     if !matches!(
         cli.artifact_detail,
@@ -648,7 +676,7 @@ fn redacted_oracle_stream_write_failure(_error: &anyhow::Error) -> &'static str 
     // The failed self-validation may have inspected native catalogue values.
     // The Blueprint remains usable, so expose only the stable failure class;
     // never copy the error chain into terminal or audit output.
-    "private stream validation or atomic publication failed"
+    "the stream could not be validated or written safely"
 }
 
 fn record_optional_oracle_stream(audit: &mut AuditLog, path: &Path, result: Result<(u64, String)>) {
@@ -751,8 +779,12 @@ fn resolve_scope_from_capture(
                     && outcome.owner_ordinal == Some(ordinal as u32)
                     && matches!(outcome.status, OracleQueryStatus::Executed { rows } if rows > 0)
             });
-            if !proved {
-                bail!("DBP1426E a selected Oracle owner could not be proven from the minimum catalogue floor. Owner names are matched exactly and are usually upper case (APP, not app); check the spelling, or the owner may have no objects.");
+            let owner_is_session_user = provisional
+                .owners()
+                .get(ordinal - 1)
+                .is_some_and(|owner| owner == session_user);
+            if !proved && !owner_is_session_user {
+                bail!("DBP1426E a selected Oracle owner could not be confirmed from the minimum catalogue grants. Owner names are matched exactly and are usually upper case (APP, not app); check the spelling, or the owner may have no objects.");
             }
         }
     }
@@ -764,7 +796,10 @@ const OWNER_NOT_FOUND: &str = "DBP1426E a selected Oracle owner was not found. O
 fn owner_resolution_error(failure: OracleOwnerResolutionFailure) -> anyhow::Error {
     match failure {
         OracleOwnerResolutionFailure::MissingRequestedOwner => anyhow!(OWNER_NOT_FOUND),
-        other => anyhow!("DBP1426E Oracle owner selection did not resolve: {other:?}"),
+        other => anyhow!(
+            "DBP1426E Oracle owner selection did not resolve (reason={})",
+            other.token()
+        ),
     }
 }
 
@@ -772,18 +807,22 @@ fn record_oracle_capture_audit(audit: &mut AuditLog, capture: &OracleCatalogCapt
     // The capture contract exposes one measured wall time for the bounded
     // catalogue pass, not per-query timings.  Record the measured aggregate
     // instead of fabricating zero-duration entries for each planned query.
-    audit.record_query(
-        "Oracle Basic bounded catalogue capture",
-        capture.elapsed_ms,
-        capture.rows_consumed,
-    );
+    if capture.abort.is_some() {
+        audit.record_query_failure("Oracle Basic bounded catalogue capture", capture.elapsed_ms);
+    } else {
+        audit.record_query(
+            "Oracle Basic bounded catalogue capture",
+            capture.elapsed_ms,
+            capture.rows_consumed,
+        );
+    }
     if let Some(reason) = capture
         .client_version_attestation
         .and_then(|attestation| attestation.limitation_token())
     {
         audit.record_warning(
             "DBP1427W",
-            format!("Oracle SQL*Plus client provenance is weaker: {reason}"),
+            format!("Oracle SQL*Plus client version could not be fully verified: {reason}"),
         );
     }
     if let Some(crate::oracle_provider::OracleClientVersionAttestation::Attested(version)) =
@@ -801,7 +840,7 @@ fn record_oracle_capture_audit(audit: &mut AuditLog, capture: &OracleCatalogCapt
     }
     audit.trust_assertions.push(format!(
         "oracle_capture_abort={}",
-        capture.abort.map(oracle_abort_token).unwrap_or("none")
+        capture.abort.map(|reason| reason.token()).unwrap_or("none")
     ));
     audit.trust_assertions.push(format!(
         "oracle_session_discarded={}",
@@ -818,39 +857,51 @@ fn record_oracle_capture_audit(audit: &mut AuditLog, capture: &OracleCatalogCapt
     let unavailable_optional = capture
         .outcomes
         .iter()
-        .filter(|outcome| matches!(outcome.status, OracleQueryStatus::Failed { .. }))
+        .filter(|outcome| {
+            matches!(outcome.status, OracleQueryStatus::Failed { .. })
+                && crate::oracle_catalog::CATALOG_QUERIES
+                    .iter()
+                    .find(|query| query.query_id == outcome.query_id)
+                    .is_some_and(|query| {
+                        matches!(
+                            query.degradation,
+                            crate::oracle_catalog::Degradation::DegradeFamily
+                        )
+                    })
+        })
         .count();
     if unavailable_optional > 0 {
         audit.record_warning(
             "DBP1429W",
             format!(
-                "Oracle Basic retained its floor with {unavailable_optional} unavailable catalogue outcomes"
+                "Optional Oracle catalogue queries unavailable: {unavailable_optional}; the evidence they provide is unavailable"
             ),
         );
     }
     if let Some(reason) = capture.abort {
         audit.record_warning(
             "DBP1428W",
-            format!("Oracle Basic capture stopped early and retained its proven floor: {reason:?}"),
+            format!(
+                "Oracle Basic capture stopped early (reason={}); only catalogue data read before the stop is available",
+                reason.token()
+            ),
         );
     }
 }
 
-fn oracle_abort_token(reason: crate::oracle_session::OracleCaptureAbort) -> &'static str {
-    use crate::oracle_session::OracleCaptureAbort;
-    match reason {
-        OracleCaptureAbort::CoreInventoryUnavailable => "core-inventory-unavailable",
-        OracleCaptureAbort::OwnerScopeUnavailable => "owner-scope-unavailable",
-        OracleCaptureAbort::NoLiveSession => "no-live-session",
-        OracleCaptureAbort::RowLimitExceeded => "row-limit-exceeded",
-        OracleCaptureAbort::ByteLimitExceeded => "byte-limit-exceeded",
-        OracleCaptureAbort::TransientValueLimitExceeded => "transient-value-limit-exceeded",
-        OracleCaptureAbort::LobLimitExceeded => "lob-limit-exceeded",
-        OracleCaptureAbort::DeadlineExceeded => "deadline-exceeded",
-        OracleCaptureAbort::SessionLost => "session-lost",
-        OracleCaptureAbort::AdapterContractViolated => "adapter-contract-violated",
-        OracleCaptureAbort::UnconfirmedCancellation => "unconfirmed-cancellation",
+fn record_oracle_dropped_owner_warning(audit: &mut AuditLog, dropped_owner_count: usize) {
+    if dropped_owner_count == 0 {
+        return;
     }
+    let detail = i18n::format(
+        "warning.oracle_owners_omitted",
+        &[
+            ("code", "DBP1431W".to_string()),
+            ("count", dropped_owner_count.to_string()),
+        ],
+    );
+    emit_operator_warning(&detail);
+    audit.record_warning("DBP1431W", detail);
 }
 
 fn publish_oracle_blueprint(
@@ -876,12 +927,12 @@ fn publish_oracle_blueprint(
         i18n::format("status.wrote", &[("path", cli.out.display().to_string())])
     );
     if let Some(deck_path) = &cli.deck {
-        write_deck(
+        write_optional_deck(
             deck_path,
             &blueprint,
             cli.deck_confidentiality.as_ref(),
             audit,
-        )?;
+        );
     }
     Ok(())
 }
@@ -1038,6 +1089,46 @@ mod tests {
     }
 
     #[test]
+    fn minimum_grant_scope_accepts_an_empty_selected_session_owner() {
+        let selection = OracleOwnerSelection::Selected(vec!["APP".to_string()]);
+        let provisional = OracleOwnerScope::provisional(&selection, "APP").unwrap();
+        let capture = OracleCatalogCapture {
+            outcomes: vec![
+                OracleQueryOutcome {
+                    query_id: "oracle-users",
+                    view: "ALL_USERS",
+                    owner_ordinal: Some(1),
+                    status: OracleQueryStatus::Failed {
+                        class: crate::oracle_session::OracleQueryFailure::PermissionDenied,
+                    },
+                    rows: Vec::new(),
+                },
+                OracleQueryOutcome {
+                    query_id: "oracle-objects",
+                    view: "DBA_OBJECTS",
+                    owner_ordinal: Some(1),
+                    status: OracleQueryStatus::Executed { rows: 0 },
+                    rows: Vec::new(),
+                },
+            ],
+            catalogs_read: vec!["DBA_OBJECTS"],
+            catalogs_unreadable: vec!["ALL_USERS"],
+            abort: None,
+            session_discarded: false,
+            unconfirmed_server_work: false,
+            rows_consumed: 0,
+            bytes_consumed: 0,
+            lob_bytes_consumed: 0,
+            elapsed_ms: 1,
+            client_version_attestation: None,
+        };
+
+        let resolved =
+            resolve_scope_from_capture(&capture, selection, "APP", &provisional).unwrap();
+        assert_eq!(resolved.owners(), &["APP"]);
+    }
+
+    #[test]
     fn optional_catalogue_failure_is_a_specific_nonfatal_audit_warning() {
         let capture = OracleCatalogCapture {
             outcomes: vec![OracleQueryOutcome {
@@ -1068,6 +1159,48 @@ mod tests {
             .warnings
             .iter()
             .any(|value| value.starts_with("DBP1429W ")));
+        assert!(audit.warnings.iter().any(|value| value.contains(
+            "Optional Oracle catalogue queries unavailable: 1; the evidence they provide is unavailable"
+        )));
+    }
+
+    #[test]
+    fn required_catalogue_failure_is_not_mislabeled_as_optional() {
+        let capture = OracleCatalogCapture {
+            outcomes: vec![OracleQueryOutcome {
+                query_id: "oracle-tables",
+                view: "DBA_TABLES",
+                owner_ordinal: Some(1),
+                status: OracleQueryStatus::Failed {
+                    class: crate::oracle_session::OracleQueryFailure::PermissionDenied,
+                },
+                rows: Vec::new(),
+            }],
+            catalogs_read: Vec::new(),
+            catalogs_unreadable: vec!["DBA_TABLES"],
+            abort: Some(crate::oracle_session::OracleCaptureAbort::CoreInventoryUnavailable),
+            session_discarded: false,
+            unconfirmed_server_work: false,
+            rows_consumed: 0,
+            bytes_consumed: 0,
+            lob_bytes_consumed: 0,
+            elapsed_ms: 7,
+            client_version_attestation: None,
+        };
+        let mut audit = AuditLog::new("oracle-test", 0);
+        record_oracle_capture_audit(&mut audit, &capture);
+        assert!(!audit
+            .warnings
+            .iter()
+            .any(|value| value.starts_with("DBP1429W ")));
+        assert!(audit.warnings.iter().any(|value| {
+            value.contains("reason=core-inventory-unavailable")
+                && value.contains("only catalogue data read before the stop is available")
+        }));
+        assert!(!audit
+            .warnings
+            .iter()
+            .any(|value| value.contains("was kept")));
     }
 
     #[test]
@@ -1093,6 +1226,8 @@ mod tests {
         assert!(audit
             .trust_assertions
             .contains(&"oracle_attested_client_version=21.3".to_string()));
+        assert_eq!(audit.queries[0].outcome, crate::audit::QueryOutcome::Failed);
+        assert_eq!(audit.queries[0].rows, None);
         assert!(audit
             .trust_assertions
             .contains(&"oracle_capture_abort=deadline-exceeded".to_string()));
@@ -1100,6 +1235,210 @@ mod tests {
             &"oracle_cancellation_outcome=local-process-termination-server-work-unconfirmed"
                 .to_string()
         ));
+        assert!(audit
+            .warnings
+            .iter()
+            .any(|value| value.contains("reason=deadline-exceeded")));
+        assert!(audit.warnings.iter().any(|value| {
+            value.contains("only catalogue data read before the stop is available")
+        }));
+        assert!(!audit
+            .warnings
+            .iter()
+            .any(|value| value.contains("was kept")));
+        assert!(!audit
+            .warnings
+            .iter()
+            .any(|value| value.contains("DeadlineExceeded")));
+    }
+
+    #[test]
+    fn oracle_failure_tokens_are_stable_and_operator_safe() {
+        use crate::oracle_provider::OracleAdmissionFailure;
+        use crate::oracle_scope::OracleOwnerResolutionFailure;
+        use crate::oracle_session::{OracleCaptureAbort, OracleQueryFailure};
+        use crate::oracle_sqlplus::{OracleSqlplusProbeFailure, OracleSqlplusStartFailure};
+
+        assert_eq!(
+            [
+                OracleSqlplusStartFailure::ExecutablePathNotAbsolute,
+                OracleSqlplusStartFailure::ExecutableUnavailable,
+                OracleSqlplusStartFailure::ExecutableTooLarge,
+                OracleSqlplusStartFailure::ExecutableReadFailed,
+                OracleSqlplusStartFailure::ExecutableChangedDuringLaunch,
+                OracleSqlplusStartFailure::NetworkSandboxUnavailable,
+                OracleSqlplusStartFailure::InvalidUsername,
+                OracleSqlplusStartFailure::InvalidConnectIdentifier,
+                OracleSqlplusStartFailure::UnsupportedPassword,
+                OracleSqlplusStartFailure::RandomnessUnavailable,
+                OracleSqlplusStartFailure::ProcessLaunch,
+                OracleSqlplusStartFailure::ProcessPipeUnavailable,
+                OracleSqlplusStartFailure::ProcessWrite,
+                OracleSqlplusStartFailure::StartupTimedOut,
+                OracleSqlplusStartFailure::LoginRejected,
+                OracleSqlplusStartFailure::ClientExitedBeforeReady,
+                OracleSqlplusStartFailure::RootContainerUnsupported,
+                OracleSqlplusStartFailure::StartupOutputLimitExceeded,
+                OracleSqlplusStartFailure::MalformedStartup,
+            ]
+            .iter()
+            .map(OracleSqlplusStartFailure::token)
+            .collect::<Vec<_>>(),
+            [
+                "executable-path-not-absolute",
+                "executable-unavailable",
+                "executable-too-large",
+                "executable-read-failed",
+                "executable-changed-during-launch",
+                "network-sandbox-unavailable",
+                "invalid-username",
+                "invalid-connect-identifier",
+                "unsupported-password",
+                "randomness-unavailable",
+                "process-launch-failed",
+                "process-pipe-unavailable",
+                "process-write-failed",
+                "startup-timed-out",
+                "login-rejected",
+                "client-exited-before-ready",
+                "root-container-unsupported",
+                "startup-output-limit-exceeded",
+                "malformed-startup-output",
+            ]
+        );
+        assert_eq!(
+            [
+                OracleSqlplusProbeFailure::Start(OracleSqlplusStartFailure::LoginRejected),
+                OracleSqlplusProbeFailure::LimitUnavailable,
+                OracleSqlplusProbeFailure::Query(OracleQueryFailure::PermissionDenied),
+                OracleSqlplusProbeFailure::MalformedEvidence,
+            ]
+            .iter()
+            .map(OracleSqlplusProbeFailure::token)
+            .collect::<Vec<_>>(),
+            [
+                "login-rejected",
+                "capture-limit-unavailable",
+                "permission-denied",
+                "malformed-probe-evidence",
+            ]
+        );
+        assert_eq!(
+            [
+                OracleAdmissionFailure::ContractVersion,
+                OracleAdmissionFailure::ProviderMismatch,
+                OracleAdmissionFailure::InvalidDeclaration,
+                OracleAdmissionFailure::InvalidEvidence,
+                OracleAdmissionFailure::CapabilityUnproven,
+                OracleAdmissionFailure::EvidenceExceedsDeclaration,
+                OracleAdmissionFailure::UnsupportedTier,
+                OracleAdmissionFailure::UnsupportedArtifactDetail,
+                OracleAdmissionFailure::UnsupportedEndpointMode,
+                OracleAdmissionFailure::UnsupportedTransport,
+                OracleAdmissionFailure::UnsupportedAuthentication,
+                OracleAdmissionFailure::UnsupportedTrustSource,
+                OracleAdmissionFailure::UnsupportedConnectionProfile,
+                OracleAdmissionFailure::UnauthorizedLocalInput,
+                OracleAdmissionFailure::UnconfirmedCancellation,
+                OracleAdmissionFailure::InconsistentOfflineMode,
+                OracleAdmissionFailure::InconsistentTransportTrust,
+            ]
+            .into_iter()
+            .map(OracleAdmissionFailure::token)
+            .collect::<Vec<_>>(),
+            [
+                "contract-version-mismatch",
+                "provider-mismatch",
+                "invalid-declaration",
+                "invalid-evidence",
+                "capability-unproven",
+                "evidence-exceeds-declaration",
+                "unsupported-tier",
+                "unsupported-artifact-detail",
+                "unsupported-endpoint-mode",
+                "unsupported-transport",
+                "unsupported-authentication",
+                "unsupported-trust-source",
+                "unsupported-connection-profile",
+                "unauthorized-local-input",
+                "unconfirmed-cancellation",
+                "inconsistent-offline-mode",
+                "inconsistent-transport-trust",
+            ]
+        );
+        assert_eq!(
+            [
+                OracleOwnerResolutionFailure::InvalidOwner,
+                OracleOwnerResolutionFailure::EmptyVisibleSet,
+                OracleOwnerResolutionFailure::MissingRequestedOwner,
+                OracleOwnerResolutionFailure::AllVisibleNotAcknowledged,
+            ]
+            .into_iter()
+            .map(OracleOwnerResolutionFailure::token)
+            .collect::<Vec<_>>(),
+            [
+                "invalid-owner",
+                "empty-visible-owner-set",
+                "missing-requested-owner",
+                "all-visible-not-acknowledged",
+            ]
+        );
+        assert_eq!(
+            [
+                OracleQueryFailure::PermissionDenied,
+                OracleQueryFailure::ObjectAbsent,
+                OracleQueryFailure::DatabaseError,
+                OracleQueryFailure::TransportLimitExceeded,
+                OracleQueryFailure::TransientValueLimitExceeded,
+                OracleQueryFailure::Timeout,
+                OracleQueryFailure::SessionLost,
+                OracleQueryFailure::Malformed,
+            ]
+            .into_iter()
+            .map(OracleQueryFailure::token)
+            .collect::<Vec<_>>(),
+            [
+                "permission-denied",
+                "object-absent",
+                "database-error",
+                "transport-limit-exceeded",
+                "transient-value-limit-exceeded",
+                "timeout",
+                "session-lost",
+                "malformed-result",
+            ]
+        );
+        assert_eq!(
+            [
+                OracleCaptureAbort::CoreInventoryUnavailable,
+                OracleCaptureAbort::OwnerScopeUnavailable,
+                OracleCaptureAbort::NoLiveSession,
+                OracleCaptureAbort::RowLimitExceeded,
+                OracleCaptureAbort::ByteLimitExceeded,
+                OracleCaptureAbort::TransientValueLimitExceeded,
+                OracleCaptureAbort::LobLimitExceeded,
+                OracleCaptureAbort::DeadlineExceeded,
+                OracleCaptureAbort::SessionLost,
+                OracleCaptureAbort::AdapterContractViolated,
+                OracleCaptureAbort::UnconfirmedCancellation,
+            ]
+            .into_iter()
+            .map(OracleCaptureAbort::token)
+            .collect::<Vec<_>>(),
+            [
+                "core-inventory-unavailable",
+                "owner-scope-unavailable",
+                "no-live-session",
+                "row-limit-exceeded",
+                "byte-limit-exceeded",
+                "transient-value-limit-exceeded",
+                "lob-limit-exceeded",
+                "deadline-exceeded",
+                "session-lost",
+                "adapter-contract-violated",
+                "unconfirmed-cancellation",
+            ]
+        );
     }
 
     #[test]
@@ -1114,5 +1453,17 @@ mod tests {
         assert_eq!(audit.warnings.len(), 1);
         assert!(audit.warnings[0].starts_with("DBP1430W "));
         assert!(!audit.warnings[0].contains("native-table-name-must-not-escape"));
+    }
+
+    #[test]
+    fn dropped_oracle_owner_is_a_counted_warning_not_a_capture_error() {
+        let mut audit = AuditLog::new("oracle-test", 0);
+        record_oracle_dropped_owner_warning(&mut audit, 2);
+
+        assert_eq!(audit.warnings.len(), 1);
+        assert!(audit.warnings[0].starts_with("DBP1431W "));
+        assert!(audit.warnings[0].contains("Oracle owners omitted because"));
+        assert!(audit.warnings[0].contains("catalogue data was unavailable: 2;"));
+        assert!(audit.outcome.is_none());
     }
 }

@@ -1,8 +1,8 @@
 {
   "schema": "dbwarp-blueprint-third-party-licenses/v1",
-  "cargo_resolved_package_count": 370,
+  "cargo_resolved_package_count": 369,
   "first_party_package_count": 2,
-  "third_party_package_count": 368,
+  "third_party_package_count": 367,
   "packages": [
     {
       "name": "adler2",
@@ -240,7 +240,7 @@
     },
     {
       "name": "arrow-array",
-      "version": "60.0.0",
+      "version": "60.2.0",
       "license": "Apache-2.0 AND MIT",
       "license_file": false,
       "repository": "https://github.com/apache/arrow-rs",
@@ -251,7 +251,7 @@
         },
         {
           "path": "LICENSE.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+          "sha256": "03548525ec3706de58e48ef6e3c455582557a0ad3b54a2da9a3819add35dfb72"
         },
         {
           "path": "NOTICE.txt",
@@ -261,14 +261,14 @@
     },
     {
       "name": "arrow-buffer",
-      "version": "60.0.0",
+      "version": "60.2.0",
       "license": "Apache-2.0",
       "license_file": false,
       "repository": "https://github.com/apache/arrow-rs",
       "files": [
         {
           "path": "LICENSE.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+          "sha256": "03548525ec3706de58e48ef6e3c455582557a0ad3b54a2da9a3819add35dfb72"
         },
         {
           "path": "NOTICE.txt",
@@ -278,14 +278,14 @@
     },
     {
       "name": "arrow-cmp",
-      "version": "60.0.0",
+      "version": "60.2.0",
       "license": "Apache-2.0",
       "license_file": false,
       "repository": "https://github.com/apache/arrow-rs",
       "files": [
         {
           "path": "LICENSE.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+          "sha256": "03548525ec3706de58e48ef6e3c455582557a0ad3b54a2da9a3819add35dfb72"
         },
         {
           "path": "NOTICE.txt",
@@ -295,14 +295,14 @@
     },
     {
       "name": "arrow-data",
-      "version": "60.0.0",
+      "version": "60.2.0",
       "license": "Apache-2.0",
       "license_file": false,
       "repository": "https://github.com/apache/arrow-rs",
       "files": [
         {
           "path": "LICENSE.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+          "sha256": "03548525ec3706de58e48ef6e3c455582557a0ad3b54a2da9a3819add35dfb72"
         },
         {
           "path": "NOTICE.txt",
@@ -312,14 +312,14 @@
     },
     {
       "name": "arrow-ipc",
-      "version": "60.0.0",
+      "version": "60.2.0",
       "license": "Apache-2.0",
       "license_file": false,
       "repository": "https://github.com/apache/arrow-rs",
       "files": [
         {
           "path": "LICENSE.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+          "sha256": "03548525ec3706de58e48ef6e3c455582557a0ad3b54a2da9a3819add35dfb72"
         },
         {
           "path": "NOTICE.txt",
@@ -329,14 +329,14 @@
     },
     {
       "name": "arrow-schema",
-      "version": "60.0.0",
+      "version": "60.2.0",
       "license": "Apache-2.0",
       "license_file": false,
       "repository": "https://github.com/apache/arrow-rs",
       "files": [
         {
           "path": "LICENSE.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+          "sha256": "03548525ec3706de58e48ef6e3c455582557a0ad3b54a2da9a3819add35dfb72"
         },
         {
           "path": "NOTICE.txt",
@@ -346,14 +346,14 @@
     },
     {
       "name": "arrow-select",
-      "version": "60.0.0",
+      "version": "60.2.0",
       "license": "Apache-2.0",
       "license_file": false,
       "repository": "https://github.com/apache/arrow-rs",
       "files": [
         {
           "path": "LICENSE.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+          "sha256": "03548525ec3706de58e48ef6e3c455582557a0ad3b54a2da9a3819add35dfb72"
         },
         {
           "path": "NOTICE.txt",
@@ -1304,7 +1304,7 @@
     },
     {
       "name": "ctutils",
-      "version": "0.4.2",
+      "version": "0.4.4",
       "license": "Apache-2.0 OR MIT",
       "license_file": false,
       "repository": "https://github.com/RustCrypto/utils",
@@ -1654,7 +1654,7 @@
     },
     {
       "name": "form_urlencoded",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "license": "MIT OR Apache-2.0",
       "license_file": false,
       "repository": "https://github.com/servo/rust-url",
@@ -2478,7 +2478,7 @@
     },
     {
       "name": "libz-sys",
-      "version": "1.1.28",
+      "version": "1.1.33",
       "license": "MIT OR Apache-2.0",
       "license_file": false,
       "repository": "https://github.com/rust-lang/libz-sys",
@@ -2946,14 +2946,14 @@
     },
     {
       "name": "parquet",
-      "version": "60.0.0",
+      "version": "60.2.0",
       "license": "Apache-2.0",
       "license_file": false,
       "repository": "https://github.com/apache/arrow-rs",
       "files": [
         {
           "path": "LICENSE.txt",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+          "sha256": "03548525ec3706de58e48ef6e3c455582557a0ad3b54a2da9a3819add35dfb72"
         },
         {
           "path": "NOTICE.txt",
@@ -3600,7 +3600,7 @@
     },
     {
       "name": "rustls",
-      "version": "0.23.45",
+      "version": "0.23.46",
       "license": "Apache-2.0 OR ISC OR MIT",
       "license_file": false,
       "repository": "https://github.com/rustls/rustls",
@@ -3645,31 +3645,6 @@
       ]
     },
     {
-      "name": "rustls-pemfile",
-      "version": "2.2.0",
-      "license": "Apache-2.0 OR ISC OR MIT",
-      "license_file": false,
-      "repository": "https://github.com/rustls/pemfile",
-      "files": [
-        {
-          "path": "LICENSE",
-          "sha256": "c5dae4585d8520d1bc3d435dc5dd813be63046ebccc3c4eb866044eff304f0f0"
-        },
-        {
-          "path": "LICENSE-APACHE",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-        },
-        {
-          "path": "LICENSE-ISC",
-          "sha256": "7cfafc877eccc46c0e346ccbaa5c51bb6b894d2b818e617d970211e232785ad4"
-        },
-        {
-          "path": "LICENSE-MIT",
-          "sha256": "709e3175b4212f7b13aa93971c9f62ff8c69ec45ad8c6532a7e0c41d7a7d6f8c"
-        }
-      ]
-    },
-    {
       "name": "rustls-pki-types",
       "version": "1.14.1",
       "license": "MIT OR Apache-2.0",
@@ -3688,7 +3663,7 @@
     },
     {
       "name": "rustls-webpki",
-      "version": "0.103.15",
+      "version": "0.103.16",
       "license": "ISC",
       "license_file": false,
       "repository": "https://github.com/rustls/webpki",
@@ -4054,6 +4029,10 @@
         {
           "path": "COPYING",
           "sha256": "c962ee4d1d05ddc138b202b2540219ebc57893fcf97b364852094a9a94ce1365"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "sha256": "f9c4c77baa3828004ee54b8a4f2db2e88ed44a6237a493965bf551fac0fcb62d"
         }
       ]
     },
@@ -4503,7 +4482,7 @@
     },
     {
       "name": "tokio",
-      "version": "1.52.1",
+      "version": "1.53.3",
       "license": "MIT",
       "license_file": false,
       "repository": "https://github.com/tokio-rs/tokio",
@@ -4865,7 +4844,7 @@
     },
     {
       "name": "url",
-      "version": "2.5.8",
+      "version": "2.5.9",
       "license": "MIT OR Apache-2.0",
       "license_file": false,
       "repository": "https://github.com/servo/rust-url",
@@ -5218,7 +5197,7 @@
     },
     {
       "name": "webpki-roots",
-      "version": "1.0.7",
+      "version": "1.0.10",
       "license": "CDLA-Permissive-2.0",
       "license_file": false,
       "repository": "https://github.com/rustls/webpki-roots",
@@ -5985,20 +5964,20 @@
     },
     {
       "name": "zstd",
-      "version": "0.13.3",
-      "license": "MIT",
+      "version": "0.13.4",
+      "license": "BSD-3-Clause",
       "license_file": false,
       "repository": "https://github.com/gyscos/zstd-rs",
       "files": [
         {
           "path": "LICENSE",
-          "sha256": "129e8edef29e9abcd2ebabe252f4ef1b1289cdca356bf0040284a2fbccfb96c8"
+          "sha256": "ce4868c8e4ebe47a7d4b3c93dbf6b802033e5ae2fa7638098173f80836daac60"
         }
       ]
     },
     {
       "name": "zstd",
-      "version": "0.14.0",
+      "version": "0.14.3",
       "license": "BSD-3-Clause",
       "license_file": false,
       "repository": "https://github.com/gyscos/zstd-rs",
@@ -6011,28 +5990,20 @@
     },
     {
       "name": "zstd-safe",
-      "version": "7.2.4",
-      "license": "MIT OR Apache-2.0",
+      "version": "7.4.1",
+      "license": "BSD-3-Clause",
       "license_file": false,
       "repository": "https://github.com/gyscos/zstd-rs",
       "files": [
         {
           "path": "LICENSE",
-          "sha256": "a77b7cfeaf911ed410ffbe76f0cb2b24ad8a4d94e7ead5727e914425c416cc63"
-        },
-        {
-          "path": "LICENSE.Apache-2.0",
-          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
-        },
-        {
-          "path": "LICENSE.Mit",
-          "sha256": "129e8edef29e9abcd2ebabe252f4ef1b1289cdca356bf0040284a2fbccfb96c8"
+          "sha256": "ce4868c8e4ebe47a7d4b3c93dbf6b802033e5ae2fa7638098173f80836daac60"
         }
       ]
     },
     {
       "name": "zstd-safe",
-      "version": "8.0.0",
+      "version": "8.3.0",
       "license": "BSD-3-Clause",
       "license_file": false,
       "repository": "https://github.com/gyscos/zstd-rs",
@@ -6045,14 +6016,18 @@
     },
     {
       "name": "zstd-sys",
-      "version": "2.1.0+zstd.1.5.7",
-      "license": "BSD-3-Clause",
+      "version": "2.1.3+zstd.1.5.7",
+      "license": "BSD-3-Clause AND BSD-2-Clause",
       "license_file": false,
       "repository": "https://github.com/gyscos/zstd-rs",
       "files": [
         {
           "path": "LICENSE",
           "sha256": "ce4868c8e4ebe47a7d4b3c93dbf6b802033e5ae2fa7638098173f80836daac60"
+        },
+        {
+          "path": "LICENSE.BSD-2-Clause",
+          "sha256": "982cd76c8a6b5c597aa999be672c4f16b953eb6d074fe29c0a931d7aae2c8fc2"
         },
         {
           "path": "LICENSE.BSD-3-Clause",

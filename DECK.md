@@ -69,7 +69,7 @@ are reproducible.
   and its `deck_*` modules;
   the `.pptx` is a plain ZIP of XML parts you can `unzip` and read. No PowerPoint
   automation, no rendering service, no extra crate in the dependency graph. The
-  DBWarp logo images and static DM Sans font faces are embedded in the
+  DBWarp Blueprint and DBWarp logo images and static DM Sans font faces are embedded in the
   Rust binary and written as OOXML media/font parts; generation does not read a
   runtime asset path.
 - **No real identifiers, no row data.** Tables, columns, and indexes appear as
@@ -87,8 +87,8 @@ are reproducible.
 
 The deck adapts to schema size:
 
-- **Title**: DBWarp logo and tagline, engine, version, source kind, table
-  count, generation timestamp.
+- **Title**: DBWarp Blueprint logo and tagline, engine, version, source kind,
+  table count, generation timestamp, and the DBWarp logo.
 - **Executive summary**: management-facing migration scale, data
   concentration, relationship complexity, and review evidence signals.
 - **Overview**: table / row / data-size / index-size totals, plus column,
@@ -128,5 +128,6 @@ unzip -p blueprint.pptx ppt/slides/slide1.xml   # read a slide as plain XML
 ```
 
 Open it in PowerPoint, LibreOffice Impress, or Google Slides. The deck writer is
-[`src/deck.rs`](src/deck.rs) and is built into the Rust binary. There is no
+[`src/deck.rs`](src/deck.rs) and its `deck_*` modules, built into the Rust
+binary. There is no
 separate deck-writing tool to install or audit.

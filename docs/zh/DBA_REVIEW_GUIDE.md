@@ -42,6 +42,9 @@
 - 近似行数；
 - 表和索引大小；
 - 列类型系列、可空性，以及可用时的舍入长度统计信息；
+- 在支持的情况下提供经过清理的原生类型声明。PostgreSQL
+  记录经过清理后可安全序列化且不带模式前缀的内置类型和已批准扩展类型声明，但绝不会写入站点定义的域、枚举、复合类型或其他用户定义类型名称。如果可选的类型来源查询无法完成，则会省略这些声明，而不会删除表或列清单；
+- PostgreSQL 结构列的属性信息，不包括类型名称或枚举标签：`type_kind` (`array`, `domain`, `composite`, `range` 或 `enum`)，枚举成员的确切数量（正整数 `member_count`）（成员数量统计，不选择或保留其标签），以及 `domain_has_check`，该属性记录一个域，或其继承的基域，是否具有 CHECK 约束。如果可选的结构类型查询失败，则仅省略这些属性信息；
 - 索引类型、唯一性和匿名化列序号；
 - 可用时的外键图结构；
 - 数据库端点尽可能返回的粗粒度源容量区间；
@@ -58,9 +61,11 @@ schema v7 的 `[source_environment]` 块仅根据所选数据库连接返回的�
 
 PostgreSQL 和 MySQL 暴露了一个数据库缓冲区设置，该设置在正常的最小权限范围内，因此内存是部分证据，其依据是 `database-buffer-cache`，而 CPU 的情况仍然未知。
 
-SQL Server 仅在 `--artifact-detail graph` 或 `analyzed`（增强型模式）下请求源环境的容量。基本模式和标准模式不会发出操作系统容量查询，并将容量范围记录为 `not-requested`。
-
-增强的脚本授予所需的服务器范围内的`VIEW SERVER STATE` (2019) 或 `VIEW SERVER PERFORMANCE STATE` (2022/2025) 权限，这些权限在一个单独的批处理中授予，DBA 可以移除。如果增强的捕获无法读取 DMV，则捕获继续，并记录该目录为无法读取，而不是使用本地机器的值或虚构容量。
+SQL Server 使用 `--artifact-detail summary`、`graph` 或 `analyzed` 请求源环境容量。使用
+`--artifact-detail none` 时不会发出操作系统容量查询，并将容量范围记录为 `not-requested`。Enhanced
+授权脚本在单独的批处理中提供所需的服务器级 `VIEW SERVER STATE` (2019) 或 `VIEW SERVER PERFORMANCE STATE` (2022/2025)
+权限，DBA 可以移除该批处理。较低的授权层级会有意省略该权限。如果捕获无法读取
+DMV，捕获仍会继续，并将目录记录为无法读取，而不会借用本地计算机的值或虚构容量。
 
 此采集路径不会连接任何云、Kubernetes、虚拟机监控程序或操作系统 API。
 

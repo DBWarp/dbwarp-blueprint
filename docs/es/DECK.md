@@ -70,10 +70,11 @@ los bytes de la presentación son reproducibles.
 - **Sin bibliotecas de terceros.** El generador OOXML está implementado en
   `src/deck.rs` y sus módulos `deck_*`. El archivo `.pptx` es un ZIP compuesto
   por partes XML que puede examinar con `unzip`. No utiliza automatización de
-  PowerPoint, servicios de renderizado ni dependencias adicionales. Las
-  imágenes del logotipo de DBWarp y las fuentes estáticas DM Sans están
-  incrustadas en el binario de Rust y se escriben como partes en formato OOXML
-  media/font; la generación no lee una ruta de recursos en tiempo de ejecución.
+  PowerPoint, servicios de renderizado ni dependencias adicionales.
+  Las imágenes de logotipo DBWarp Blueprint y DBWarp, y las fuentes estáticas
+  DM Sans están incrustadas en el binario Rust y se escriben como partes de
+  medios/fuentes OOXML; la generación no lee una ruta de recurso en tiempo de
+  ejecución.
 - **Sin identificadores reales ni datos de filas.** Las tablas, columnas e
   índices aparecen como los mismos marcadores anónimos que en el archivo de
   Blueprint (`table-001`, `col-1`, `idx-1`, `schema-A`). Las mediciones de origen
@@ -91,8 +92,9 @@ los bytes de la presentación son reproducibles.
 
 La presentación se adapta al tamaño del esquema:
 
-- **Título:** logotipo y lema de DBWarp, motor, versión, clase de origen, número
-  de tablas y marca de tiempo de generación.
+- **Título:** logotipo y eslogan de DBWarp Blueprint, motor, versión, tipo de
+  origen, número de tablas, marca de tiempo de generación y el logotipo de
+  DBWarp.
 - **Resumen ejecutivo:** señales para dirección sobre escala de migración,
   concentración de datos, complejidad de relaciones e indicadores de evidencia
   para revisión.
@@ -125,4 +127,4 @@ unzip -l blueprint.pptx           # list parts
 unzip -p blueprint.pptx ppt/slides/slide1.xml   # read a slide as plain XML
 ```
 
-Ábrelo en PowerPoint, LibreOffice Impress o Google Slides. El creador de presentaciones es [`src/deck.rs`](../../src/deck.rs) y está integrado en el binario de Rust. No hay una herramienta separada para crear presentaciones que se deba instalar o auditar.
+Ábrelo en PowerPoint, LibreOffice Impress o Google Slides. El componente de creación de presentaciones es [`src/deck.rs`](../../src/deck.rs) y sus módulos `deck_*`, integrados en el binario Rust. No hay una herramienta separada para crear presentaciones que deba instalarse o auditarse.

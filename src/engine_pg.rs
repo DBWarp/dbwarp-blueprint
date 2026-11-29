@@ -111,7 +111,12 @@ fn normalized_pg_type(type_str: &str) -> String {
         }
         "date" => "date".to_string(),
         "time" | "time without time zone" | "time with time zone" | "timetz" => "time".to_string(),
-        "timestamp" | "timestamp without time zone" => "timestamp".to_string(),
+        "timestamp" | "timestamp without time zone" => if t.ends_with(" with time zone") {
+            "timestamptz"
+        } else {
+            "timestamp"
+        }
+        .to_string(),
         "timestamp with time zone" | "timestamptz" => "timestamptz".to_string(),
         "uuid" => "uuid".to_string(),
         "json" | "jsonb" => "json".to_string(),
@@ -122,6 +127,160 @@ fn normalized_pg_type(type_str: &str) -> String {
         "vector" => "vector".to_string(),
         _ => "user-defined".to_string(),
     }
+}
+
+fn pg_builtin_temporal_type(type_oid: u32) -> bool {
+    matches!(type_oid, 1083 | 1266 | 1114 | 1184)
+}
+
+fn pg_blueprint_temporal_precision(native: &str, builtin_temporal_type: bool) -> Option<u64> {
+    if !builtin_temporal_type {
+        return None;
+    }
+    if !matches!(
+        normalized_pg_type(native).as_str(),
+        "time" | "timestamp" | "timestamptz"
+    ) {
+        return None;
+    }
+    if let Some((_, rest)) = native.split_once('(') {
+        let (precision, _) = rest.split_once(')')?;
+        return precision.trim().parse::<u64>().ok().filter(|p| *p <= 6);
+    }
+    Some(6)
+}
+
+fn pg_native_declaration_is_safe(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 512
+        && value.bytes().all(|byte| (0x20..=0x7e).contains(&byte))
+        && !value.contains(['\'', '"', ';', '\\'])
+        && !value.contains("--")
+        && !value.contains("/*")
+        && !value.contains("*/")
+}
+
+fn approved_pg_extension(type_name: &str, extension_name: &str) -> bool {
+    matches!(
+        (type_name, extension_name),
+        ("citext", "citext")
+            | ("vector", "vector")
+            | ("halfvec", "vector")
+            | ("sparsevec", "vector")
+            | ("hstore", "hstore")
+            | ("geometry", "postgis")
+            | ("geography", "postgis")
+    )
+}
+
+fn clean_pg_extension_declaration(
+    declaration: &str,
+    namespace_sql: &str,
+    type_name: &str,
+) -> Option<String> {
+    let suffix = declaration
+        .strip_prefix(namespace_sql)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .and_then(|rest| rest.strip_prefix(type_name))
+        .or_else(|| declaration.strip_prefix(type_name))?;
+
+    // format_type emits an optional modifier followed by zero or more array
+    // suffixes. Validate only that generic shape; the modifier's meaning stays
+    // with PostgreSQL and the extension rather than becoming mapping policy.
+    let mut rest = suffix;
+    if let Some(after_open) = rest.strip_prefix('(') {
+        let close = after_open.find(')')?;
+        if after_open[..close].contains(['(', ')']) {
+            return None;
+        }
+        rest = &after_open[close + 1..];
+    }
+    while let Some(after_array) = rest.strip_prefix("[]") {
+        rest = after_array;
+    }
+    if !rest.is_empty() {
+        return None;
+    }
+    Some(format!("{type_name}{suffix}"))
+}
+
+fn pg_native_type_declaration_for_column(
+    declaration: &str,
+    evidence: Option<&PgColumnTypeEvidence>,
+    builtin_temporal_type: bool,
+) -> String {
+    let Some(evidence) = evidence else {
+        // Built-in temporal declarations are emitted even when the optional
+        // catalogue evidence is unavailable, but only when the mandatory
+        // query proved the exact built-in type identity. Declaration
+        // spelling alone is insufficient because search_path can make a
+        // site-defined domain named timetz appear unqualified.
+        return if builtin_temporal_type && pg_native_declaration_is_safe(declaration) {
+            declaration.to_string()
+        } else {
+            String::new()
+        };
+    };
+
+    let extension_owned = evidence.outer.extension.is_some()
+        || evidence
+            .array_element
+            .as_ref()
+            .is_some_and(|element| element.extension.is_some());
+    if !extension_owned {
+        if evidence.outer.namespace == "pg_catalog"
+            && (1..16_384).contains(&evidence.outer.oid)
+            && matches!(evidence.outer.kind.as_str(), "b" | "r" | "m")
+            && evidence.array_element.as_ref().is_none_or(|element| {
+                element.namespace == "pg_catalog" && (1..16_384).contains(&element.oid)
+            })
+            && pg_native_declaration_is_safe(declaration)
+        {
+            // PostgreSQL reserves OIDs below FirstNormalObjectId for system
+            // objects. A site can create types in pg_catalog, so namespace
+            // membership alone does not establish built-in origin.
+            return declaration.to_string();
+        }
+        return String::new();
+    }
+
+    let identity = evidence
+        .array_element
+        .as_ref()
+        .filter(|element| element.extension.is_some())
+        .unwrap_or(&evidence.outer);
+    let Some(extension) = identity.extension.as_deref() else {
+        return String::new();
+    };
+    if !approved_pg_extension(&identity.name, extension) {
+        return String::new();
+    }
+    if evidence
+        .outer
+        .extension
+        .iter()
+        .chain(
+            evidence
+                .array_element
+                .iter()
+                .filter_map(|element| element.extension.as_ref()),
+        )
+        .any(|owner| owner != extension)
+    {
+        return String::new();
+    }
+
+    clean_pg_extension_declaration(declaration, &identity.namespace_sql, &identity.name)
+        .filter(|cleaned| pg_native_declaration_is_safe(cleaned))
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+fn pg_native_type_declaration(
+    declaration: &str,
+    evidence: Option<&PgColumnTypeEvidence>,
+) -> String {
+    pg_native_type_declaration_for_column(declaration, evidence, false)
 }
 
 fn pg_blueprint_numeric_contract(column_type: &str) -> (String, Option<u64>, Option<i64>, String) {
@@ -470,7 +629,7 @@ pub async fn run(
                 });
             }
             (_, None) => {
-                bail!("internal: TLS config not built for non-Disable mode");
+                bail!("TLS configuration was not prepared for the selected --tls-mode");
             }
         }
     }
@@ -557,7 +716,18 @@ pub async fn run(
     sizing.record_table_capture(&table_capture, audit);
     schemas.qualify_dataset_scope(&mut sizing.dataset_scope);
     let tables = table_capture.tables;
-    let columns = list_columns(&client, audit, &schemas).await?;
+    let mut columns = list_columns(&client, audit, &schemas).await?;
+    let column_type_evidence = list_column_type_evidence(&client, audit, &schemas).await?;
+    let column_structure_evidence =
+        list_column_structure_evidence(&client, audit, &schemas).await?;
+    for column in &mut columns {
+        column.type_evidence = column_type_evidence
+            .get(&(column.relid, column.attnum))
+            .and_then(|candidate| matching_pg_type_evidence(column, candidate));
+        column.type_structure = column_structure_evidence
+            .get(&(column.relid, column.attnum))
+            .and_then(|candidate| matching_pg_column_structure(column, candidate));
+    }
     let (indexes, indexes_complete) = match list_indexes(&client, audit, &schemas).await {
         Ok(indexes) => (indexes, true),
         Err(_) => (Vec::new(), false),
@@ -844,15 +1014,36 @@ pub async fn run(
                         ordinal: c.attnum as u32,
                         column_type,
                         nullable: !c.not_null,
+                        type_kind: c
+                            .type_structure
+                            .as_ref()
+                            .map(|evidence| evidence.type_kind.clone())
+                            .unwrap_or_default(),
+                        member_count: c
+                            .type_structure
+                            .as_ref()
+                            .and_then(|evidence| evidence.member_count),
+                        domain_has_check: c
+                            .type_structure
+                            .as_ref()
+                            .and_then(|evidence| evidence.domain_has_check),
                         null_fraction,
-                        native_type: String::new(),
+                        native_type: pg_native_type_declaration_for_column(
+                            &c.type_str,
+                            c.type_evidence.as_ref(),
+                            c.builtin_temporal_type,
+                        ),
                         declared_max_chars: declared_pg_max_chars(&c.type_str),
                         declared_max_bytes: declared_pg_max_bytes(&c.type_str),
                         numeric_model,
                         numeric_precision,
                         numeric_scale,
                         numeric_precision_radix,
-                        datetime_precision: 0,
+                        datetime_precision: pg_blueprint_temporal_precision(
+                            &c.type_str,
+                            c.builtin_temporal_type,
+                        )
+                        .unwrap_or(0),
                         charset: String::new(),
                         collation: String::new(),
                         len_avg: sampled_lengths
@@ -1503,10 +1694,67 @@ struct ColumnRow {
     relid: u32,
     attnum: i16,
     attname: String,
+    type_oid: u32,
     type_str: String,
+    builtin_temporal_type: bool,
+    type_evidence: Option<PgColumnTypeEvidence>,
+    type_structure: Option<PgColumnStructureEvidence>,
     not_null: bool,
     len_avg: u64,
     len_p95: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PgTypeIdentity {
+    oid: u32,
+    namespace: String,
+    namespace_sql: String,
+    kind: String,
+    name: String,
+    extension: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PgColumnTypeEvidence {
+    outer: PgTypeIdentity,
+    array_element: Option<PgTypeIdentity>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PgColumnTypeEvidenceRow {
+    type_oid: u32,
+    declaration: String,
+    evidence: PgColumnTypeEvidence,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct PgColumnStructureEvidence {
+    type_kind: String,
+    member_count: Option<u64>,
+    domain_has_check: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PgColumnStructureEvidenceRow {
+    type_oid: u32,
+    declaration: String,
+    evidence: PgColumnStructureEvidence,
+}
+
+fn matching_pg_type_evidence(
+    column: &ColumnRow,
+    candidate: &PgColumnTypeEvidenceRow,
+) -> Option<PgColumnTypeEvidence> {
+    (column.type_oid == candidate.type_oid && column.type_str == candidate.declaration)
+        .then(|| candidate.evidence.clone())
+}
+
+fn matching_pg_column_structure(
+    column: &ColumnRow,
+    candidate: &PgColumnStructureEvidenceRow,
+) -> Option<PgColumnStructureEvidence> {
+    (column.type_oid == candidate.type_oid && column.type_str == candidate.declaration)
+        .then(|| candidate.evidence.clone())
 }
 
 #[derive(Debug, Clone)]
@@ -2446,6 +2694,7 @@ async fn list_columns(
         SELECT a.attrelid::int8 AS relid,
                a.attnum::int2   AS attnum,
                a.attname        AS attname,
+               a.atttypid::int8 AS type_oid,
                format_type(a.atttypid, a.atttypmod) AS type_str,
                a.attnotnull     AS not_null,
                COALESCE(s.avg_width, 0)::int4 AS avg_width
@@ -2467,7 +2716,7 @@ async fn list_columns(
     let started = Instant::now();
     let rows = client.query(&sql, &[]).await.context("listing columns")?;
     audit.record_query(
-        "SELECT format_type(...), avg_width FROM pg_attribute JOIN pg_stats (column list)",
+        "SELECT type oid, format_type(...), avg_width FROM pg_attribute JOIN pg_stats (column list)",
         elapsed_ms(started),
         rows.len() as u64,
     );
@@ -2476,7 +2725,9 @@ async fn list_columns(
         let relid: i64 = r.try_get("relid").context("decoding column table oid")?;
         let attnum: i16 = r.try_get("attnum").context("decoding column ordinal")?;
         let attname: String = r.try_get("attname").context("decoding column name")?;
+        let type_oid: i64 = r.try_get("type_oid").context("decoding column type oid")?;
         let type_str: String = r.try_get("type_str").context("decoding column type")?;
+        let type_oid = u32::try_from(type_oid).context("column type oid exceeded u32")?;
         let not_null: bool = r
             .try_get("not_null")
             .context("decoding column nullability")?;
@@ -2487,13 +2738,450 @@ async fn list_columns(
             relid: relid as u32,
             attnum,
             attname,
+            type_oid,
             type_str,
+            builtin_temporal_type: pg_builtin_temporal_type(type_oid),
+            type_evidence: None,
+            type_structure: None,
             not_null,
             len_avg: avg_width.max(0) as u64,
             len_p95: 0, // PG doesn't store p95 directly in pg_stats; populated from sampling later if needed.
         });
     }
     Ok(out)
+}
+
+fn pg_column_type_evidence(
+    outer: PgTypeIdentity,
+    has_element_type: bool,
+    element_oid: Option<i64>,
+    element_namespace: Option<String>,
+    element_namespace_sql: Option<String>,
+    element_kind: Option<String>,
+    element_name: Option<String>,
+    element_extension: Option<String>,
+) -> Option<PgColumnTypeEvidence> {
+    let array_element = match (
+        has_element_type,
+        element_oid,
+        element_namespace,
+        element_namespace_sql,
+        element_kind,
+        element_name,
+        element_extension,
+    ) {
+        (
+            true,
+            Some(oid),
+            Some(namespace),
+            Some(namespace_sql),
+            Some(kind),
+            Some(name),
+            extension,
+        ) => Some(PgTypeIdentity {
+            oid: u32::try_from(oid).ok()?,
+            namespace,
+            namespace_sql,
+            kind,
+            name,
+            extension,
+        }),
+        (false, None, None, None, None, None, None) => None,
+        _ => return None,
+    };
+    Some(PgColumnTypeEvidence {
+        outer,
+        array_element,
+    })
+}
+
+async fn list_column_type_evidence(
+    client: &tokio_postgres::Client,
+    audit: &mut AuditLog,
+    schemas: &SchemaSelection,
+) -> Result<BTreeMap<(u32, i16), PgColumnTypeEvidenceRow>> {
+    // Native declarations are optional mapping evidence, not part of the
+    // mandatory table-and-column inventory. Keep this query separate so a hardened
+    // catalogue ACL can omit native_type without withdrawing the Blueprint.
+    let schema_predicate = schemas.and_sql("n.nspname");
+    let sql = format!(
+        r#"
+        SELECT a.attrelid::int8 AS relid,
+               a.attnum::int2 AS attnum,
+               a.atttypid::int8 AS type_oid,
+               format_type(a.atttypid, a.atttypmod) AS declaration,
+               type_namespace.nspname AS type_namespace,
+               quote_ident(type_namespace.nspname) AS type_namespace_sql,
+               column_type.typtype::text AS type_kind,
+               column_type.typname AS type_name,
+               outer_extension.extname AS type_extension,
+               element_type.oid IS NOT NULL AS has_element_type,
+               element_type.oid::int8 AS element_type_oid,
+               element_namespace.nspname AS element_type_namespace,
+               quote_ident(element_namespace.nspname) AS element_type_namespace_sql,
+               element_type.typtype::text AS element_type_kind,
+               element_type.typname AS element_type_name,
+               element_extension.extname AS element_type_extension
+        FROM pg_attribute a
+        JOIN pg_class c ON c.oid = a.attrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_type column_type ON column_type.oid = a.atttypid
+        JOIN pg_namespace type_namespace ON type_namespace.oid = column_type.typnamespace
+        LEFT JOIN pg_type element_type ON element_type.typarray = column_type.oid
+        LEFT JOIN pg_namespace element_namespace ON element_namespace.oid = element_type.typnamespace
+        LEFT JOIN LATERAL (
+            SELECT extension.extname
+            FROM pg_depend dependency
+            JOIN pg_extension extension ON extension.oid = dependency.refobjid
+            WHERE dependency.classid = 'pg_type'::regclass
+              AND dependency.objid = column_type.oid
+              AND dependency.refclassid = 'pg_extension'::regclass
+              AND dependency.deptype = 'e'
+            ORDER BY extension.oid
+            LIMIT 1
+        ) outer_extension ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT extension.extname
+            FROM pg_depend dependency
+            JOIN pg_extension extension ON extension.oid = dependency.refobjid
+            WHERE dependency.classid = 'pg_type'::regclass
+              AND dependency.objid = element_type.oid
+              AND dependency.refclassid = 'pg_extension'::regclass
+              AND dependency.deptype = 'e'
+            ORDER BY extension.oid
+            LIMIT 1
+        ) element_extension ON TRUE
+        WHERE a.attnum > 0
+          AND NOT a.attisdropped
+          AND c.relkind IN ('r','p','m','f')
+          AND n.nspname NOT IN ('pg_catalog','information_schema')
+          {schema_predicate}
+        ORDER BY a.attrelid, a.attnum
+    "#
+    );
+    let started = Instant::now();
+    let rows = match client.query(&sql, &[]).await {
+        Ok(rows) => rows,
+        Err(_) => {
+            // This query enriches columns already established by the mandatory
+            // catalogue walk. Its failure is recorded, but it cannot withdraw
+            // the table-and-column inventory.
+            return omit_pg_native_type_after_query_failure(audit, elapsed_ms(started));
+        }
+    };
+    let query_elapsed_ms = elapsed_ms(started);
+    let row_count = rows.len() as u64;
+    let (evidence, row_decode_failed) = decode_pg_column_type_evidence_rows(&rows);
+    finish_pg_native_type_evidence_query(
+        audit,
+        query_elapsed_ms,
+        row_count,
+        evidence,
+        row_decode_failed,
+    )
+}
+
+fn decode_pg_column_type_evidence_rows(
+    rows: &[tokio_postgres::Row],
+) -> (BTreeMap<(u32, i16), PgColumnTypeEvidenceRow>, bool) {
+    collect_pg_optional_evidence(rows.iter().map(decode_pg_column_type_evidence_row))
+}
+
+fn decode_pg_column_type_evidence_row(
+    row: &tokio_postgres::Row,
+) -> Result<Option<((u32, i16), PgColumnTypeEvidenceRow)>> {
+    let relid: i64 = row
+        .try_get("relid")
+        .context("decoding native-type table oid")?;
+    let attnum: i16 = row
+        .try_get("attnum")
+        .context("decoding native-type column ordinal")?;
+    let type_oid: i64 = row
+        .try_get("type_oid")
+        .context("decoding native-type oid")?;
+    let declaration: String = row
+        .try_get("declaration")
+        .context("decoding native-type declaration")?;
+    let outer = PgTypeIdentity {
+        oid: u32::try_from(type_oid).context("native-type oid exceeded u32")?,
+        namespace: row
+            .try_get("type_namespace")
+            .context("decoding native-type namespace")?,
+        namespace_sql: row
+            .try_get("type_namespace_sql")
+            .context("decoding quoted native-type namespace")?,
+        kind: row
+            .try_get("type_kind")
+            .context("decoding native-type kind")?,
+        name: row
+            .try_get("type_name")
+            .context("decoding native-type name")?,
+        extension: row
+            .try_get("type_extension")
+            .context("decoding native-type extension")?,
+    };
+    let decoded = pg_column_type_evidence(
+        outer,
+        row.try_get("has_element_type")
+            .context("decoding array element type presence")?,
+        row.try_get("element_type_oid")
+            .context("decoding array element type oid")?,
+        row.try_get("element_type_namespace")
+            .context("decoding array element type namespace")?,
+        row.try_get("element_type_namespace_sql")
+            .context("decoding quoted array element type namespace")?,
+        row.try_get("element_type_kind")
+            .context("decoding array element type kind")?,
+        row.try_get("element_type_name")
+            .context("decoding array element type name")?,
+        row.try_get("element_type_extension")
+            .context("decoding array element type extension")?,
+    );
+    let relid = u32::try_from(relid).context("native-type table oid exceeded u32")?;
+    let type_oid = u32::try_from(type_oid).context("native-type oid exceeded u32")?;
+    Ok(decoded.map(|decoded| {
+        (
+            (relid, attnum),
+            PgColumnTypeEvidenceRow {
+                type_oid,
+                declaration,
+                evidence: decoded,
+            },
+        )
+    }))
+}
+
+fn collect_pg_optional_evidence<T>(
+    rows: impl IntoIterator<Item = Result<Option<((u32, i16), T)>>>,
+) -> (BTreeMap<(u32, i16), T>, bool) {
+    let mut evidence = BTreeMap::new();
+    let mut row_decode_failed = false;
+    for row in rows {
+        match row {
+            Ok(Some((key, value))) => {
+                evidence.insert(key, value);
+            }
+            Ok(None) => {}
+            Err(_) => row_decode_failed = true,
+        }
+    }
+    (evidence, row_decode_failed)
+}
+
+fn finish_pg_native_type_evidence_query(
+    audit: &mut AuditLog,
+    elapsed_ms: u64,
+    row_count: u64,
+    evidence: BTreeMap<(u32, i16), PgColumnTypeEvidenceRow>,
+    row_decode_failed: bool,
+) -> Result<BTreeMap<(u32, i16), PgColumnTypeEvidenceRow>> {
+    if row_decode_failed {
+        audit.record_query_failure(PG_NATIVE_TYPE_QUERY_SUMMARY, elapsed_ms);
+    } else {
+        audit.record_query(PG_NATIVE_TYPE_QUERY_SUMMARY, elapsed_ms, row_count);
+    }
+    Ok(evidence)
+}
+
+const PG_NATIVE_TYPE_QUERY_SUMMARY: &str = "SELECT pg_type identity and extension ownership FROM pg_attribute JOIN pg_type JOIN pg_depend JOIN pg_extension (optional native types)";
+
+fn omit_pg_native_type_after_query_failure(
+    audit: &mut AuditLog,
+    elapsed_ms: u64,
+) -> Result<BTreeMap<(u32, i16), PgColumnTypeEvidenceRow>> {
+    audit.record_query_failure(PG_NATIVE_TYPE_QUERY_SUMMARY, elapsed_ms);
+    Ok(BTreeMap::new())
+}
+
+fn pg_column_structure_evidence(
+    catalog_kind: &str,
+    has_element_type: bool,
+    enum_member_count: u64,
+    domain_has_check: bool,
+) -> PgColumnStructureEvidence {
+    if has_element_type {
+        return PgColumnStructureEvidence {
+            type_kind: "array".to_string(),
+            ..PgColumnStructureEvidence::default()
+        };
+    }
+    match catalog_kind {
+        "d" => PgColumnStructureEvidence {
+            type_kind: "domain".to_string(),
+            domain_has_check: Some(domain_has_check),
+            ..PgColumnStructureEvidence::default()
+        },
+        "e" if enum_member_count > 0 => PgColumnStructureEvidence {
+            type_kind: "enum".to_string(),
+            member_count: Some(enum_member_count),
+            ..PgColumnStructureEvidence::default()
+        },
+        "c" => PgColumnStructureEvidence {
+            type_kind: "composite".to_string(),
+            ..PgColumnStructureEvidence::default()
+        },
+        "r" => PgColumnStructureEvidence {
+            type_kind: "range".to_string(),
+            ..PgColumnStructureEvidence::default()
+        },
+        // PostgreSQL multiranges use `m`, but the Blueprint vocabulary has no
+        // multirange token. Base types and unknown catalogue kinds are equally
+        // absent rather than being forced into an inaccurate class.
+        _ => PgColumnStructureEvidence::default(),
+    }
+}
+
+async fn list_column_structure_evidence(
+    client: &tokio_postgres::Client,
+    audit: &mut AuditLog,
+    schemas: &SchemaSelection,
+) -> Result<BTreeMap<(u32, i16), PgColumnStructureEvidenceRow>> {
+    // These structural facts are optional column enrichment. Keep them
+    // separate from both the inventory and native declarations so a denied
+    // pg_enum or domain-constraint read withdraws only this evidence. A
+    // domain built on another domain inherits its base domains' CHECK
+    // constraints, so the domain chain is walked to its base type.
+    let schema_predicate = schemas.and_sql("n.nspname");
+    let sql = format!(
+        r#"
+        WITH RECURSIVE domain_chain(domain_oid, chain_oid) AS (
+            SELECT oid, oid
+            FROM pg_type
+            WHERE typtype = 'd'
+            UNION ALL
+            SELECT chain.domain_oid, step.typbasetype
+            FROM domain_chain chain
+            JOIN pg_type step ON step.oid = chain.chain_oid
+            WHERE step.typtype = 'd'
+        )
+        SELECT a.attrelid::int8 AS relid,
+               a.attnum::int2 AS attnum,
+               a.atttypid::int8 AS type_oid,
+               format_type(a.atttypid, a.atttypmod) AS declaration,
+               column_type.typtype::text AS catalog_kind,
+               element_type.oid IS NOT NULL AS has_element_type,
+               COALESCE(enum_counts.member_count, 0)::int8 AS enum_member_count,
+               domain_checks.type_oid IS NOT NULL AS domain_has_check
+        FROM pg_attribute a
+        JOIN pg_class c ON c.oid = a.attrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_type column_type ON column_type.oid = a.atttypid
+        LEFT JOIN pg_type element_type ON element_type.typarray = column_type.oid
+        LEFT JOIN (
+            SELECT enumtypid AS type_oid, count(*)::int8 AS member_count
+            FROM pg_enum
+            GROUP BY enumtypid
+        ) enum_counts ON enum_counts.type_oid = column_type.oid
+        LEFT JOIN (
+            SELECT chain.domain_oid AS type_oid
+            FROM domain_chain chain
+            JOIN pg_constraint con
+              ON con.contypid = chain.chain_oid
+             AND con.contype = 'c'
+            GROUP BY chain.domain_oid
+        ) domain_checks ON domain_checks.type_oid = column_type.oid
+        WHERE a.attnum > 0
+          AND NOT a.attisdropped
+          AND c.relkind IN ('r','p','m','f')
+          AND n.nspname NOT IN ('pg_catalog','information_schema')
+          {schema_predicate}
+        ORDER BY a.attrelid, a.attnum
+    "#
+    );
+    let started = Instant::now();
+    let rows = match client.query(&sql, &[]).await {
+        Ok(rows) => rows,
+        Err(_) => {
+            return omit_pg_column_structure_after_query_failure(audit, elapsed_ms(started));
+        }
+    };
+    let query_elapsed_ms = elapsed_ms(started);
+    let row_count = rows.len() as u64;
+    let (evidence, row_decode_failed) = decode_pg_column_structure_evidence_rows(&rows);
+    finish_pg_column_structure_evidence_query(
+        audit,
+        query_elapsed_ms,
+        row_count,
+        evidence,
+        row_decode_failed,
+    )
+}
+
+fn decode_pg_column_structure_evidence_rows(
+    rows: &[tokio_postgres::Row],
+) -> (BTreeMap<(u32, i16), PgColumnStructureEvidenceRow>, bool) {
+    collect_pg_optional_evidence(rows.iter().map(decode_pg_column_structure_evidence_row))
+}
+
+fn decode_pg_column_structure_evidence_row(
+    row: &tokio_postgres::Row,
+) -> Result<Option<((u32, i16), PgColumnStructureEvidenceRow)>> {
+    let relid: i64 = row
+        .try_get("relid")
+        .context("decoding structural-type table oid")?;
+    let attnum: i16 = row
+        .try_get("attnum")
+        .context("decoding structural-type column ordinal")?;
+    let type_oid: i64 = row
+        .try_get("type_oid")
+        .context("decoding structural-type oid")?;
+    let declaration: String = row
+        .try_get("declaration")
+        .context("decoding structural-type declaration")?;
+    let catalog_kind: String = row
+        .try_get("catalog_kind")
+        .context("decoding structural-type kind")?;
+    let has_element_type: bool = row
+        .try_get("has_element_type")
+        .context("decoding structural-type array identity")?;
+    let enum_member_count: i64 = row
+        .try_get("enum_member_count")
+        .context("decoding enum member count")?;
+    let domain_has_check: bool = row
+        .try_get("domain_has_check")
+        .context("decoding domain CHECK presence")?;
+    let relid = u32::try_from(relid).context("structural-type table oid exceeded u32")?;
+    let type_oid = u32::try_from(type_oid).context("structural-type oid exceeded u32")?;
+    let enum_member_count =
+        u64::try_from(enum_member_count).context("enum member count was negative")?;
+    Ok(Some((
+        (relid, attnum),
+        PgColumnStructureEvidenceRow {
+            type_oid,
+            declaration,
+            evidence: pg_column_structure_evidence(
+                &catalog_kind,
+                has_element_type,
+                enum_member_count,
+                domain_has_check,
+            ),
+        },
+    )))
+}
+
+fn finish_pg_column_structure_evidence_query(
+    audit: &mut AuditLog,
+    elapsed_ms: u64,
+    row_count: u64,
+    evidence: BTreeMap<(u32, i16), PgColumnStructureEvidenceRow>,
+    row_decode_failed: bool,
+) -> Result<BTreeMap<(u32, i16), PgColumnStructureEvidenceRow>> {
+    if row_decode_failed {
+        audit.record_query_failure(PG_COLUMN_STRUCTURE_QUERY_SUMMARY, elapsed_ms);
+    } else {
+        audit.record_query(PG_COLUMN_STRUCTURE_QUERY_SUMMARY, elapsed_ms, row_count);
+    }
+    Ok(evidence)
+}
+
+const PG_COLUMN_STRUCTURE_QUERY_SUMMARY: &str = "SELECT type kind, enum member count, and domain CHECK presence FROM pg_attribute JOIN pg_type with pg_enum and pg_constraint (optional structural types)";
+
+fn omit_pg_column_structure_after_query_failure(
+    audit: &mut AuditLog,
+    elapsed_ms: u64,
+) -> Result<BTreeMap<(u32, i16), PgColumnStructureEvidenceRow>> {
+    audit.record_query_failure(PG_COLUMN_STRUCTURE_QUERY_SUMMARY, elapsed_ms);
+    Ok(BTreeMap::new())
 }
 
 async fn list_indexes(

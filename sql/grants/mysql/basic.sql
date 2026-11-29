@@ -10,7 +10,8 @@
 --
 -- Reads VERSION(), @@innodb_buffer_pool_size, and INFORMATION_SCHEMA rows
 -- (TABLES, PARTITIONS, TABLE_CONSTRAINTS, COLUMNS, STATISTICS,
--- KEY_COLUMN_USAGE, REFERENTIAL_CONSTRAINTS, COLLATIONS). Every capture also
+-- KEY_COLUMN_USAGE, REFERENTIAL_CONSTRAINTS, and SCHEMATA when --schema is
+-- given). Every capture also
 -- runs a count-only topology probe: Group Replication member and role counts
 -- (compared with @@server_uuid on the server) and a replica channel count from
 -- performance_schema where the account can read them, and

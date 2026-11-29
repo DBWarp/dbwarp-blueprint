@@ -24,8 +24,7 @@ target/release/dbwarp-blueprint
 `target/release/dbwarp-blueprint` を直接実行するか、そのファイルを
 `./dbwarp-blueprint` にコピーしてから例を実行してください。
 
-固定された Rust toolchain がまだなく、レビュー済みのネットワークアクセスが
-許可される場合は、明示的に opt-in します:
+インストール済みのRustコンパイラを使用してください。バージョンは `Cargo.toml` の `rust-version` に記載された最低バージョン（現在は1.94.0）以上であれば利用できます。新しいコンパイラなら、リリース用コンパイラをダウンロードする必要はありません。適切なコンパイラがインストールされておらず、ネットワークアクセスが許可されている場合は、リリース用コンパイラのインストールを明示的に許可してください。
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -35,17 +34,17 @@ ALLOW_NETWORK=1 ./build.sh
 
 `build.sh` は意図的に保守的な設計です:
 
-- 固定された Rust バージョンを `rust-toolchain.toml` から読み取る
-- 既存の `rustc` が固定バージョンと一致する場合はそれを使用する
+- `Cargo.toml`から、最小限のRustバージョンを読み込みます。
+- インストールされている`rustc`の該当バージョン以降、および既存のCargoキャッシュを使用します。
 - `ALLOW_NETWORK=1` が設定されていない限り Rust のダウンロードを拒否する
 - rustup ブートストラップのバージョンを固定し、使用前に公式 SHA-256 を検証する
-- ツールチェーンの状態を `./build/` 配下に保持する
+- ダウンロードしたツールチェーンの状態を`./build/`内に保持します。
 - 再現可能な依存関係バージョンのために Cargo.lock を使用する
 - 既定では `cargo build --release --locked` でビルドする
 - vendored ソースバンドルから実行された場合は、自動的に `--frozen --offline --locked` へ切り替える
 - `vendor-crates/` が存在しない場合、`DBWARP_BLUEPRINT_OFFLINE=1` を拒否する
 - 生成されたバイナリの SHA256 を表示する
-- 監査に正確なソースリビジョンと worktree の変更状態を埋め込む
+- 監査ログに、ソースのバージョンとGitワークツリーの変更状態を記録します。展開されたアーカイブには、元のバージョンが記録されており、変更状態は`unknown`として報告されます。
 
 `sudo` は使用せず、システムの Rust インストールを変更しません。
 
@@ -141,6 +140,8 @@ cargo build --release --locked --features integrated-auth-gssapi
 ## リリースバイナリの再現
 
 `./build.sh` は、レビューされたソースコードが正常にビルドされることを証明します。バイト単位の同一性は、さらにリリース版の完全なネイティブビルド入力が必要となります。正確なソースコードのバージョンは `PROVENANCE.json` に記録されており、各リリース版とともに公開されています。そのターゲットと機能リスト、固定された Rust ツールチェーン、記録されたネイティブ compiler/linker、コミットのタイムスタンプ `SOURCE_DATE_EPOCH`、およびリリースワークフローのパスリマッピングとリンカーフラグを参照してください。Windows 版では、`clang-cl` と `/Brepro` も使用されます。
+
+`release-toolchain.toml` は、リリースビルドで使用されるコンパイラを固定します。通常のソースビルドに対してコンパイラを選択するものではありません。記録されたコンパイラを明示的に選択するには、rustup を使用して `RUSTUP_TOOLCHAIN=<recorded version> ./build.sh` または `cargo +<recorded version> build --release --locked` を、他の記録されたビルド入力とともに使用してください。
 
 入力を再現した後、展開したリリースバイナリをローカル結果と比較します:
 

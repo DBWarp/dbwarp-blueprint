@@ -102,8 +102,8 @@ Pour plusieurs sources, effectuez un test préliminaire du manifeste par lots au
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -186,8 +186,7 @@ Pendant l'exécution sur la base active :
   --measure-compression --yes \
   --out blueprint.toml \
   --deck blueprint.pptx \
-  --audit-log blueprint.audit.txt \
-  --yes
+  --audit-log blueprint.audit.txt
 ```
 
 Ou après la revue, sans connexion à la base de données :
@@ -231,15 +230,16 @@ Pour plusieurs sources, créez et examinez un ensemble compressé plutôt que de
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
-less customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
+less blueprint-bundle.packed.toml
 ```
 
 Les métadonnées du bundle conservent les identifiants de source, les tags et les identifiants de groupe de jeux de données choisis dans le manifeste batch. Utilisez des valeurs anonymes et vérifiez-les avant le transfert.
 
 Consultez [les lots de collecte et les ensembles de plans](BATCH_AND_BUNDLES.md) si vous avez plusieurs bases de données ou plusieurs ensembles de données Parquet ou Avro, ou si vous souhaitez partager uniquement certaines sources ou tables.
 
+<a id="review-and-share"></a>
 ### Vérifier et partager
 
 Par défaut, partagez uniquement le `blueprint.toml` vérifié ou le bundle empaqueté. Une présentation ne peut l’accompagner qu’après vérification de son contenu et de son niveau de confidentialité, puis approbation distincte conformément à la politique de votre organisation.

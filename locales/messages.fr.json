@@ -54,7 +54,7 @@
     },
     "DBP1009E": {
       "summary": "La fidélité à la longueur exacte manque de consentement explicite",
-      "cause": "Les longueurs exactes échantillonnées peuvent révéler des statistiques client plus précises et nécessitent --yes.",
+      "cause": "Les longueurs échantillonnées exactes peuvent révéler des statistiques sources plus précises et nécessitent --yes.",
       "action": "Consultez le contrat de contrôle préalable et réexécutez-le avec --length-fidelity exact --yes."
     },
     "DBP1010E": {
@@ -344,7 +344,7 @@
     },
     "DBP1413W": {
       "summary": "La couverture du jeu de données est incomplète",
-      "cause": "Au moins une dimension d'inventaire des tables, de comptage des lignes ou de couverture des tailles est incomplète ou inconnue ; les totaux doivent donc être qualifiés.",
+      "cause": "Au moins une dimension de l'inventaire des tables, du nombre de lignes ou de la couverture de la taille est incomplète ou inconnue, de sorte que les totaux sont incomplets et ne doivent pas être considérés comme l'ensemble complet des données.",
       "action": "Examinez dataset_scope et ses limitations ; effectuez la capture via un coordinateur conscient de la topologie ou rétablissez les données manquantes avant le dimensionnement."
     },
     "DBP1414W": {
@@ -414,18 +414,28 @@
     },
     "DBP1428W": {
       "summary": "La capture Oracle Basic s’est arrêtée prématurément",
-      "cause": "La session Oracle s'est arrêtée avant que toutes les requêtes de catalogue prévues ne soient terminées ; les tables, colonnes, lignes et tailles déjà lues ont été conservées, et le Blueprint a été marqué comme incomplet.",
+      "cause": "La session Oracle s'est arrêtée avant que toutes les requêtes de catalogue prévues ne soient terminées. Seules les données du catalogue lues avant l'arrêt sont disponibles ; les données requises sont vérifiées séparément avant qu'un Blueprint ne soit écrit.",
       "action": "Examinez l'ensemble de données et les limitations du catalogue, corrigez la source défectueuse et récapturez les données si le catalogue manquant est requis."
     },
     "DBP1429W": {
-      "summary": "Les preuves de catalogue supplémentaires de la capture Oracle Basic sont incomplètes",
-      "cause": "Les données de base concernant les tables, les colonnes, les lignes et la taille ont été conservées, tandis qu'une ou plusieurs requêtes de catalogue Oracle supplémentaires n'étaient pas disponibles.",
+      "summary": "Les données facultatives du catalogue Oracle Basic ne sont pas disponibles",
+      "cause": "Une ou plusieurs requêtes facultatives du catalogue Oracle n’étaient pas disponibles. Cela n’empêche pas à lui seul l’écriture d’un Blueprint ; les données de catalogue requises sont vérifiées séparément.",
       "action": "Examinez le catalogue Blueprint et les limitations par objet, corrigez les permissions optionnelles ou l'état du catalogue, et récapturez les données du catalogue manquantes si nécessaire."
     },
     "DBP1430W": {
       "summary": "Le flux hors ligne Oracle Basic n’a pas été écrit",
       "cause": "Le Blueprint a été créé, mais le fichier de flux hors ligne facultatif n'a pas pu être écrit en toute sécurité dans les limites configurées.",
       "action": "Conservez Blueprint ; corrigez la destination du flux ou la limite configurée et relancez uniquement si le flux hors ligne est nécessaire."
+    },
+    "DBP1431W": {
+      "summary": "Un ou plusieurs propriétaires Oracle ont été omis.",
+      "cause": "Les données du catalogue de tables ou de colonnes requises n'étaient pas disponibles pour un ou plusieurs propriétaires. Les propriétaires accessibles restent dans Blueprint.",
+      "action": "Vérifiez dans l'audit le nombre de propriétaires et les échecs des requêtes de catalogue requises, corrigez les autorisations ou l'état du catalogue concernés, puis relancez la capture si ces propriétaires sont nécessaires."
+    },
+    "DBP1506W": {
+      "summary": "Le deck PowerPoint facultatif n'a pas été écrit",
+      "cause": "Le Blueprint a été écrit avec succès, mais son deck PowerPoint facultatif n'a pas pu être créé ou écrit.",
+      "action": "Conservez le Blueprint ; corrigez la destination du deck, les autorisations ou l'espace libre, puis relancez uniquement si le deck est nécessaire."
     },
     "DBP1505E": {
       "summary": "La capture hors ligne Oracle Basic a échoué",

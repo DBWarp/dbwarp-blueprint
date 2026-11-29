@@ -255,7 +255,7 @@ orchestrator, or operator attestation.
 | `member_capacity_uniform` | Optional observed/attested boolean; omission means unknown. |
 | `features` | Sorted closed facts such as `autoscaling`, `burstable`, `container-limits-visible`, `database-resource-governed`, `serverless`, or `shared-host`. |
 | `limitations` | Sorted closed provenance limitations. `oracle-client-version-mismatch` or `oracle-client-version-unreadable` records that an Oracle SQL*Plus client version could not be fully attested. `oracle-client-version-below-tested-floor` records an attested client older than 12.1, the comparison floor encoded by this contract. Catalog capture still proceeds because client-banner provenance does not determine database shape. |
-| catalog sets | Sorted, disjoint evidence for the exact source-environment catalogs attempted. SQL Server records edition classification at every tier. An enhanced capture also records the optional capacity DMV outcome. |
+| catalog sets | Sorted, disjoint evidence for the exact source-environment catalogs attempted. SQL Server records edition classification at every tier. On self-managed editions, every `--artifact-detail` mode other than `none` (including the default `summary`) attempts the optional capacity DMV and records its outcome: read with the enhanced grants, or unreadable without the server-state permission, in which case the capture continues with unknown capacity. |
 
 Unknown capacity is not zero capacity. A remote connection does not authorize
 reading the collector host's CPU or memory and relabelling it as server
@@ -372,7 +372,7 @@ and audit log; the Blueprint file is still emitted without the block).
 
 | Field | Type | Precision |
 |---|---|---|
-| `sample_count` | int | exact (always 5 in v1) |
+| `sample_count` | int | exact (the PostgreSQL, MySQL and SQL Server collectors always take 5 samples) |
 | `connect_total_ms` | int | total wall-clock from start of TCP connect to authenticated session ready, in milliseconds. Includes TCP handshake + TLS handshake (when applicable) + auth challenge/response. Rounded to nearest ms. Typically 3–6× `query_rtt_ms_p50`. |
 | `query_rtt_ms_p50` | int | median single-round-trip latency from the 5 `SELECT 1` samples, in milliseconds. Rounded to nearest ms. The natural network noise floor (≥ 1 ms in practice) is wider than the rounding granularity, so this kills any low-bit hidden channel without losing useful precision. Sub-ms LAN values collapse to 0 or 1. |
 | `query_rtt_ms_p95` | int | nearest-rank 95th percentile of the 5 samples (the slowest observation), in milliseconds. Rounded to nearest ms. Use it with p50 to identify short latency spikes; five samples are an orientation signal, not a workload performance test. |
@@ -436,13 +436,13 @@ physical column ordinals after a dropped column.
 | `has_default` | bool | Schema v6 optional catalog observation. Omitted means unknown; explicit `false` means the catalog proved no default. |
 | `default_kind` | string | Schema v6 optional classification `constant`, `function`, or `expression`; valid only with `has_default = true`. Default text and literals are never serialized. |
 | `default_on_null` | bool | V7 optional source-catalog observation for Oracle `DEFAULT ON NULL`; valid only when a default is present. Omitted means not observed. |
-| `type_kind` | string | Schema v6 optional closed token: `enum`, `set`, `domain`, `composite`, `array`, `range`, or `alias`. Omitted for a base type or unknown evidence. |
-| `member_count` | int | Schema v6 exact positive structural member count, required only for `enum` and `set`; member names are never serialized. |
-| `domain_has_check` | bool | Schema v6 optional domain CHECK observation, valid only with `type_kind = "domain"`. |
+| `type_kind` | string | Schema v6 optional closed token: `enum`, `set`, `domain`, `composite`, `array`, `range`, or `alias`. Omitted for a base type or unknown evidence. The native PostgreSQL collector emits `array`, `domain`, `composite`, and `range`, and emits `enum` only with a positive exact `member_count`; PostgreSQL multiranges remain omitted because the closed vocabulary has no multirange token. If the optional structural-type query fails or disagrees with the mandatory column read, these facts are omitted without withdrawing the column inventory or native declaration. |
+| `member_count` | int | Schema v6 exact positive structural member count, required only for `enum` and `set`; member names are never serialized. PostgreSQL counts enum members without selecting or retaining their labels. |
+| `domain_has_check` | bool | Schema v6 optional domain CHECK observation, valid only with `type_kind = "domain"`. PostgreSQL emits explicit `true` or `false` when its optional domain-constraint query succeeds. |
 | `hidden`, `invisible`, `masked`, `encrypted`, `sparse` | bool | Optional catalog observations. `invisible` is distinct from an engine-created hidden column. Omitted means unknown; explicit `false` means the catalog proved the property absent. |
 | `has_check` | bool | Schema v6 optional single-column CHECK observation. Every explicit `true` is covered by the table's `check_count`. |
 | `null_fraction` | float | Optional observed null fraction from `0.0` through `1.0`. When cardinality is present it is derived from that block's privacy-rounded public counts; otherwise it is rounded independently. No null bitmap is retained. |
-| `native_type` | string | Optional sanitized engine base type, such as `varchar` or `longtext`; no identifiers, enum members, defaults, or expressions. Emitted by the native MySQL and SQL Server collectors. |
+| `native_type` | string | Optional sanitized engine declaration with no site-defined identifiers, enum members, defaults, or expressions. Canonical type spellings may differ from the aliases used in source DDL. Array bounds and dimensions are not asserted. Omitted when a safe declaration is unavailable. |
 | `declared_max_chars` | int | Optional declared character capacity. Exact for PostgreSQL `character`/`character varying` catalog values and in default balanced/exact MySQL modes; coarsely rounded only with MySQL `--length-fidelity strict`. |
 | `declared_max_bytes` | int | Optional declared byte capacity. Exact in default balanced/exact MySQL modes; coarsely rounded only with `--length-fidelity strict`. |
 | `length_semantics` | string | V7 optional declared length unit: `characters`, `bytes`, `not-applicable`, or `unknown`. This preserves Oracle CHAR-versus-BYTE semantics without serializing declarations. |

@@ -21,9 +21,9 @@ document):
 | SQL Server 2022 / 2025 | `sql/grants/sqlserver-2022/basic.sql` | `sql/grants/sqlserver-2022/standard.sql` | `sql/grants/sqlserver-2022/enhanced.sql` | `sqlcmd -S HOST -E -i FILE` |
 
 `sql/grants/README.md` explains the tier/CLI mapping and scope caveats.
-The separate [`ORACLE_PREVIEW.md`](ORACLE_PREVIEW.md) covers the Oracle Basic
-preview's `minimum.sql` and `basic.sql` profiles. That preview is not part of
-the supported-engine scope in this document.
+Oracle preview permissions, the Oracle Basic preview's `minimum.sql` and
+`basic.sql` profiles, are documented separately in
+[ORACLE_PREVIEW.md](ORACLE_PREVIEW.md).
 
 The profile names used below map to the scripts as **catalog-only =
 `basic`**, **standard = `standard` (sampled)**, and **enhanced = `enhanced`**
@@ -133,12 +133,12 @@ belong to your existing cloud/IaC operators.
 | **Schema scope is explicit** | Pass repeatable `--schema NAME` and align it with the approved SQL grants. An unresolved or privilege-hidden schema fails closed with `DBP1420E`; omitting the option intentionally restores the broader all-visible walk. |
 | **Managed token behavior is deployment-specific** | PostgreSQL/MySQL `cloud-token` requires exactly one external token source and `verify-full`; MySQL enables `mysql_clear_password` only in that mode. Validate each exact provider, service, and version path before production use. |
 | **Convenience roles trade maintenance for scope** | `pg_read_all_data`, schema-wide MySQL roles, `db_datareader`, and some cloud built-ins remain read-oriented but authorize more than the literal command minimum. |
-| **Capacity evidence is best effort** | PostgreSQL and MySQL expose only a database buffer setting under the minimum grants. SQL Server CPU/memory remains unknown at the basic and standard tiers. The enhanced script grants the server-state permission that reads it, in a separate batch a DBA can remove. The collector machine is never used as source-server evidence. |
+| **Capacity evidence is best effort** | PostgreSQL and MySQL expose only a database buffer setting under the minimum grants. SQL Server CPU/memory remains unknown at the basic and standard tiers: every artifact-detail mode except `none` still attempts the capacity DMV, which is denied without the server-state permission and recorded as unreadable, so DBAs may see the denied read in permission-failure auditing. The enhanced script grants the server-state permission that reads it, in a separate batch a DBA can remove. The collector machine is never used as source-server evidence. |
 | **Version compatibility is not support** | Validate every engine version, managed-service variant, TLS mode, and authentication path independently before production use. |
 
 ### 1.6 Executive approval record
 
-- [ ] The approved profile is recorded as catalog-only or standard.
+- [ ] The approved profile is recorded as catalog-only, standard, or enhanced.
 - [ ] The source databases, schemas, and tables in scope are recorded.
 - [ ] Any convenience role and its additional current/future object scope are
   accepted explicitly.
@@ -284,9 +284,26 @@ row query in the current engine implementations.
 
 | Engine | Current mandatory reads with `--artifact-detail none` | Permission consequence |
 |---|---|---|
-| PostgreSQL | `current_setting`, `pg_class`, `pg_namespace`, `pg_stat_all_tables`, `pg_partitioned_table`, `pg_inherits`, `pg_attribute`, `pg_stats`, `pg_index`, `pg_am`, `pg_constraint`, `pg_table_size`, and `pg_indexes_size` | Standard catalog/function ACLs plus `CONNECT` run the walk. Table `SELECT` is needed for `pg_stats` rows and for row sampling. |
-| MySQL | `VERSION()` and `information_schema.TABLES`, `PARTITIONS`, `TABLE_CONSTRAINTS`, `COLUMNS`, `STATISTICS`, `KEY_COLUMN_USAGE`, and `REFERENTIAL_CONSTRAINTS` | `INFORMATION_SCHEMA` filters rows by effective object privilege. `REFERENCES` exposes the required table metadata without authorizing row reads; `SELECT` exposes the metadata and authorizes row sampling. |
-| SQL Server | `ORIGINAL_LOGIN()`, `SUSER_SNAME()`, `USER_NAME()`, `SERVERPROPERTY`, `sys.tables`, `sys.external_tables`, `sys.dm_db_partition_stats`, `sys.partition_schemes`, `sys.check_constraints`, `sys.columns`, `sys.types`, `sys.indexes`, `sys.index_columns`, `sys.foreign_keys`, and `sys.foreign_key_columns` | The three identity built-ins require no additional grant and provide local audit evidence. Metadata visibility plus the version-specific database DMV permissions are mandatory. Row sampling additionally needs table `SELECT`. |
+| PostgreSQL | `current_setting`, `pg_class`, `pg_namespace`, `pg_stat_all_tables`, `pg_partitioned_table`, `pg_inherits`, `pg_attribute`, `pg_stats`, `pg_index`, `pg_am`, `pg_constraint`, `pg_table_size`, and `pg_indexes_size` | Standard catalog/function ACLs plus `CONNECT` run the walk. Table `SELECT` is needed for `pg_stats` rows and for row sampling. Optional native-type enrichment also reads `pg_type`, `pg_depend`, and `pg_extension`; optional structural-type enrichment reads `pg_type`, `pg_enum`, and domain rows in `pg_constraint`. No extra grant is normally needed for these catalogues. A failed optional query omits only its enrichment: the column inventory remains valid, and one query cannot withdraw the other query's facts. Existing built-in time and timestamp declarations remain available from the mandatory column read. |
+| MySQL | `VERSION()` and `information_schema.TABLES`, `PARTITIONS`, `TABLE_CONSTRAINTS`, `COLUMNS`, `STATISTICS`, `KEY_COLUMN_USAGE`, and `REFERENTIAL_CONSTRAINTS`; `SCHEMATA` when `--schema` is given | `INFORMATION_SCHEMA` filters rows by effective object privilege. `REFERENCES` exposes the required table metadata without authorizing row reads; `SELECT` exposes the metadata and authorizes row sampling. |
+| SQL Server | `ORIGINAL_LOGIN()`, `SUSER_SNAME()`, `USER_NAME()`, `SERVERPROPERTY`, `sys.tables`, `sys.external_tables`, `sys.dm_db_partition_stats`, `sys.partition_schemes`, `sys.check_constraints`, `sys.columns`, `sys.types`, `sys.indexes`, `sys.index_columns`, `sys.foreign_keys`, and `sys.foreign_key_columns`; `sys.schemas` when `--schema` is given | The three identity built-ins require no additional grant and provide local audit evidence. Metadata visibility plus the version-specific database DMV permissions are mandatory. Row sampling additionally needs table `SELECT`. |
+
+The native PostgreSQL collector emits sanitizer-safe `native_type` catalogue
+declarations for built-in base, range and multirange types and the approved
+`citext`, `vector`, `halfvec`, `sparsevec`, `hstore`, `geometry` and `geography`
+extension types, removing any schema prefix. Domains, enums, composites, other
+extensions and other user-defined types are omitted. It uses the canonical
+spelling returned by `format_type`, rather than the input alias. Declarations
+containing quoted identifiers, including PostgreSQL's canonical built-in
+`"char"`, are omitted.
+
+If the optional type-identity query fails, its declarations are omitted while
+the column inventory remains available. An unreadable returned row omits only
+that row's fact; readable facts remain available and the query is recorded as
+failed in the audit. Built-in time and timestamp declarations remain available
+from the mandatory column catalogue. The PostgreSQL SQL fallback does not emit
+`native_type`; the native MySQL and SQL Server collectors also emit sanitized
+native declarations.
 
 Every capture, including `--artifact-detail none`, also runs one bounded
 topology probe that returns only booleans and counts:
@@ -318,11 +335,13 @@ machine, even for a remote connection.
 |---|---|---|---|
 | PostgreSQL 13-18 | `shared_buffers` from `pg_settings` | A coarse database-buffer-cache band; CPU unknown | None recommended. `pg_read_all_settings` is unnecessary and broader than this query. |
 | MySQL 8.0/8.4/9.7 | `@@innodb_buffer_pool_size` | A coarse database-buffer-cache band; CPU unknown | None. `PROCESS` is not required. |
-| SQL Server 2019/2022/2025 | `SERVERPROPERTY('EngineEdition')` at every tier; on recognized self-managed editions at the enhanced tier only, then `sys.dm_os_sys_info` | Hosting classification where `EngineEdition` is recognized. Basic and standard record capacity as not requested and leave CPU/memory unknown. Enhanced reads the DMV on recognized self-managed editions. Managed editions deliberately do not read this host-level DMV and remain unknown. | `VIEW SERVER STATE` (2019) or `VIEW SERVER PERFORMANCE STATE` (2022/2025) for the self-managed capacity probe, granted by the enhanced script only. These are server-wide built-in permissions and expose additional operational metadata, so remove that batch when the wider visibility is not accepted. Do not add them to a managed database to fill this field. |
+| SQL Server 2019/2022/2025 | `SERVERPROPERTY('EngineEdition')` at every tier; on recognized self-managed editions, `sys.dm_os_sys_info` for every artifact-detail mode except `none` | Hosting classification where `EngineEdition` is recognized. `none` records capacity as not requested. Other artifact-detail modes request the DMV; when the lower grant tiers cannot read it, capture continues with unreadable/unknown capacity. Managed editions deliberately do not read this host-level DMV and remain unknown. | `VIEW SERVER STATE` (2019) or `VIEW SERVER PERFORMANCE STATE` (2022/2025) for the self-managed capacity probe, granted by the enhanced script only. These are server-wide built-in permissions and expose additional operational metadata, so remove that batch when the wider visibility is not accepted. Do not add them to a managed database to fill this field. |
 
 Failure of the optional capacity query does not abort table discovery. The
 Blueprint records `catalogs_unreadable`, unknown bands, and reduced
-`capacity_visibility` instead. The server permission is added only by the
+`capacity_visibility` instead. Because the default `--artifact-detail summary`
+attempts the SQL Server DMV, a capture under the basic or standard grants can
+leave a denied read in the server's permission-failure auditing. The server permission is added only by the
 enhanced ready-to-run grant script, in its own server-level batch, and is not
 required for a complete table, column, index, relationship, statistics, or
 artifact capture.
@@ -372,8 +391,8 @@ each engine still applies its own metadata-visibility rules:
 This is why the catalog-only and standard contracts pin
 `--artifact-detail none`. The `summary`/`graph`/`analyzed` contract is the
 **enhanced** profile, specified in `*/enhanced.sql` and detailed per engine in
-Section 3; its additional grants must not be silently added to a
-sampled-data reader.
+Section 3; its additional grants must not be silently added to an account
+approved for the catalog-only or standard profile.
 
 ## 3. Database grant runbooks
 
@@ -1326,7 +1345,7 @@ compatibility alone does not show that a managed service works.
   `mysql_clear_password` activation on the connection pool.
 - [`src/engine_mssql.rs`](../../src/engine_mssql.rs): SQL Server catalog/DMV reads
   and bounded sampling.
-- [`src/main.rs`](../../src/main.rs): engine-aware authentication resolution,
+- [`src/app_auth.rs`](../../src/app_auth.rs): engine-aware authentication resolution,
   exactly-one token-source validation, and `verify-full` enforcement for
   externally generated PostgreSQL/MySQL cloud tokens.
 - [`AUTH.md`](../../AUTH.md): explicit managed-service invocations, credential

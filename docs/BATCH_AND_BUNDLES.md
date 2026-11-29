@@ -9,7 +9,7 @@ Use a single `blueprint.toml` when you are sharing one database, one table subse
 A batch run writes a directory:
 
 ```text
-customer-blueprint-bundle/
+blueprint-bundle/
   bundle.toml
   blueprints/
     erp_pg.blueprint.toml
@@ -27,8 +27,8 @@ To share a bundle as one file, pack the directory into one embedded TOML:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 The packed form embeds each child Blueprint under its source entry. It retains
@@ -151,8 +151,8 @@ Dry-run first:
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -160,8 +160,8 @@ Run the batch:
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -202,7 +202,7 @@ passes.
 List sources:
 
 ```bash
-dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 The first lines report `aggregation`, physical `sources`,
@@ -216,7 +216,7 @@ List one tagged source subset:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-list customer-blueprint-bundle/bundle.toml \
+  --bundle-list blueprint-bundle/bundle.toml \
   --select tag=erp
 ```
 
@@ -224,7 +224,7 @@ Extract one source:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -233,7 +233,7 @@ Extract one table from one source:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```

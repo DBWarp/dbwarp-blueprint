@@ -15,6 +15,7 @@ Start with:
 - [Batch Collection And Blueprint Bundles](BATCH_AND_BUNDLES.md)
 - [Non-Table Artifact Inventory](ARTIFACT_INVENTORY.md)
 - [Database Permissions And Grant Scripts](../sql/grants/README.md)
+- [Oracle Basic Catalogue Capture Preview Permissions](../sql/grants/ORACLE_PREVIEW.md)
 
 Core references:
 

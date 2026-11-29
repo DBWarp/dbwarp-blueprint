@@ -32,7 +32,7 @@ cada archivo adjunto antes de compartirlo.
 
 ## Configuraciones admitidas
 
-[STATUS.md](../../STATUS.md) describe las capacidades y las versiones de bases de datos admitidas. [BUILD.md](BUILD.md) describe los requisitos de compilación específicos de la plataforma y la autenticación. Rust está fijado a la versión exacta en `rust-toolchain.toml`; otras herramientas no necesariamente han sido probadas.
+[STATUS.md](../../STATUS.md) describe las capacidades y las versiones de bases de datos soportadas. [BUILD.md](BUILD.md) describe los requisitos de compilación específicos de la plataforma y la autenticación. Las compilaciones desde el código fuente aceptan un compilador Rust instalado cuya versión sea igual o superior a la mínima indicada por `rust-version` en `Cargo.toml`. Las compilaciones de lanzamiento utilizan el compilador exacto en `release-toolchain.toml` y lo registran en `PROVENANCE.json`.
 
 Las directrices de permisos para servicios gestionados no son una afirmación de que cada servicio o configuración haya sido probado. Utilice los [requisitos de permisos](../../sql/grants/DATABASE_PERMISSIONS.md) correspondientes y pruebe la configuración exacta antes de su uso en producción.
 

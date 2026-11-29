@@ -227,14 +227,14 @@ fn slide_rels(slide_number: usize) -> String {
             "../slideLayouts/slideLayout1.xml",
         ),
         (
-            LOGO_DARK_REL,
+            BLUEPRINT_LOCKUP_DARK_REL,
             format!("{}/image", R),
-            "../media/dbwarp-logo-dark.png",
+            "../media/dbwarp-blueprint-lockup-dark.png",
         ),
         (
-            LOGO_LIGHT_REL,
+            BLUEPRINT_FOOTER_DARK_REL,
             format!("{}/image", R),
-            "../media/dbwarp-logo-light.png",
+            "../media/dbwarp-blueprint-lockup-footer-dark.png",
         ),
         (
             LOGO_DARK_SMALL_REL,
@@ -242,9 +242,9 @@ fn slide_rels(slide_number: usize) -> String {
             "../media/dbwarp-logo-dark-small.png",
         ),
         (
-            LOGO_LIGHT_SMALL_REL,
+            BLUEPRINT_FOOTER_LIGHT_REL,
             format!("{}/image", R),
-            "../media/dbwarp-logo-light-small.png",
+            "../media/dbwarp-blueprint-lockup-footer-light.png",
         ),
         ("rId6", format!("{}/notesSlide", R), notes_target.as_str()),
     ])
@@ -421,7 +421,7 @@ fn tablestyles() -> String {
 
 fn core_xml(generated: &str) -> String {
     format!(
-        "{decl}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>dbwarp \u{2014} {title}</dc:title><dc:creator>dbwarp-blueprint</dc:creator><cp:lastModifiedBy>dbwarp-blueprint</cp:lastModifiedBy><dcterms:created xsi:type=\"dcterms:W3CDTF\">{g}</dcterms:created><dcterms:modified xsi:type=\"dcterms:W3CDTF\">{g}</dcterms:modified></cp:coreProperties>",
+        "{decl}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>DBWarp Blueprint: {title}</dc:title><dc:creator>dbwarp-blueprint</dc:creator><cp:lastModifiedBy>dbwarp-blueprint</cp:lastModifiedBy><dcterms:created xsi:type=\"dcterms:W3CDTF\">{g}</dcterms:created><dcterms:modified xsi:type=\"dcterms:W3CDTF\">{g}</dcterms:modified></cp:coreProperties>",
         decl = XMLDECL,
         title = esc(tr("deck.report")),
         g = esc(generated)

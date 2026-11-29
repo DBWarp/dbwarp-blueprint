@@ -68,9 +68,10 @@ bajty prezentacji są powtarzalne.
   w `src/deck.rs` i jego modułach `deck_*`. Plik `.pptx` jest archiwum ZIP
   złożonym z części XML, które można sprawdzić za pomocą `unzip`. Nie używa
   automatyzacji PowerPoint, usługi renderowania ani dodatkowej zależności.
-  Logotypy DBWarp i statyczne czcionki DM Sans są osadzone w binarnym pliku Rust
-  i zapisywane jako fragmenty media/font w formacie OOXML; generowanie nie
-  odczytuje ścieżki do zasobu w czasie działania.
+  Obrazy logo DBWarp Blueprint i DBWarp oraz statyczne czcionki DM Sans są
+  osadzone w pliku binarnym Rust i zapisywane jako elementy mediów/czcionek
+  OOXML; proces generowania nie odczytuje ścieżki do zasobu w czasie
+  działania.
 - **Bez rzeczywistych identyfikatorów i danych wierszy.** Tabele, kolumny i
   indeksy występują jako te same anonimowe symbole zastępcze co w pliku Blueprint
   (`table-001`, `col-1`, `idx-1`, `schema-A`). Pomiary źródłowe zachowują
@@ -87,8 +88,8 @@ bajty prezentacji są powtarzalne.
 
 Prezentacja dostosowuje się do rozmiaru schematu:
 
-- **Tytuł** — logo i hasło DBWarp, silnik, wersja, rodzaj źródła, liczba tabel i
-  znacznik czasu wygenerowania.
+- **Tytuł** — logo i hasło DBWarp Blueprint, silnik, wersja, rodzaj źródła,
+  liczba tabel, znacznik czasu generowania oraz logo DBWarp.
 - **Podsumowanie zarządcze** — sygnały dla kierownictwa dotyczące skali
   migracji, koncentracji danych, złożoności relacji i sygnałów dowodowych do
   przeglądu.
@@ -119,4 +120,4 @@ unzip -l blueprint.pptx           # list parts
 unzip -p blueprint.pptx ppt/slides/slide1.xml   # read a slide as plain XML
 ```
 
-Otwórz go w programie PowerPoint, LibreOffice Impress lub Google Slides. Mechanizm tworzenia prezentacji znajduje się w [`src/deck.rs`](../../src/deck.rs) i jest wbudowany w plik binarny Rust. Nie ma oddzielnego narzędzia do tworzenia prezentacji, które trzeba instalować lub audytować.
+Otwórz go w PowerPoint, LibreOffice Impress lub Google Slides. Moduł odpowiedzialny za generowanie prezentacji to [`src/deck.rs`](../../src/deck.rs) i jego moduły `deck_*`, wbudowane w plik binarny Rust. Nie ma oddzielnego narzędzia do generowania prezentacji, które trzeba by instalować lub audytować.

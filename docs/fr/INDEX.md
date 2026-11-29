@@ -15,6 +15,7 @@ Pour commencer :
 - [Collecte par lots et bundles Blueprint](BATCH_AND_BUNDLES.md)
 - [Inventaire des artefacts hors tables](ARTIFACT_INVENTORY.md)
 - [Autorisations de base de données et scripts d’octroi](../../sql/grants/README.md)
+- [Autorisations pour la capture du catalogue Oracle Basic en préversion](../../sql/grants/ORACLE_PREVIEW.md)
 
 Références principales :
 

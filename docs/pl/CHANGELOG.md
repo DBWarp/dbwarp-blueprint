@@ -8,6 +8,113 @@ Wersje wydań identyfikują kolektor. Wersja schematu Blueprint i kodowanie pró
 kompresji są odrębnymi kontraktami zgodności; zobacz [FORMAT.md](FORMAT.md) i
 [pomiar kompresji](COMPRESSION_MEASUREMENT.md).
 
+## 1.6.1
+
+### Zbieranie danych i poprawki dla operatorów
+
+- Generowanie prezentacji sprawdza, czy ścieżka PowerPoint różni się od ścieżki wejściowej lub wyjściowej Blueprint przed zapisaniem któregokolwiek z plików.
+- Awaryjne ścieżki przechwytywania MySQL i SQL Server generują `len_avg = 0` dla niezmierzonych długości. Deklarowane szerokości kolumn nie są już wyświetlane jako średnie wartości.
+- Skrypty przyznawania uprawnień PostgreSQL kończą się błędem, jeśli hasło używane przez kolektor jest puste lub nadal ustawione na wartość zastępczą.
+- PostgreSQL usunięcie domyślnie dotyczy tej samej przestrzeni nazw (schematu), co konfiguracja. Dla wybranej przestrzeni nazw, skopiuj listę schematów oddzielonych przecinkami dla każdego poziomu do skryptu cofania uprawnień. Dodatkowe uprawnienia, takie jak UPDATE, blokują usunięcie i powodują wycofanie transakcji.
+- Budowanie z rozpakowanych archiwów źródłowych wyświetla numer wersji źródła oraz nieznany stan katalogu roboczego.
+- Rejestr audytu zapisuje podaną wersję kompilatora lub `rustc-unspecified`, jeśli podczas kompilacji nie podano żadnej wersji.
+
+### Budowanie z kodu źródłowego
+
+- Twórz pliki binarne wydania przy użyciu Rust 1.99.1 i zapisuj dokładną wersję kompilatora w informacjach o pochodzeniu wydania. Zwykłe kompilacje z kodu źródłowego akceptują zainstalowany kompilator w wersji co najmniej takiej, jaką określa minimum w `Cargo.toml`, bez pobierania kompilatora wydania.
+
+### Dane o typach PostgreSQL
+
+- Popraw przenośny typ w polu `type` dla kolumn PostgreSQL `timestamp(n) with time zone` z `timestamp` na `timestamptz`, zgodnie z istniejącym odwzorowaniem zwykłych deklaracji `timestamptz`. Porównania z Blueprintami z wersji 1.6.0 pokażą tę zmianę typu.
+- Zachowaj prywatność lokalnie zdefiniowanych nazw typów PostgreSQL, nawet jeśli typ utworzono w `pg_catalog`; natywne deklaracje wymagają potwierdzenia, że typ jest wbudowany.
+- Zachowaj bezpieczne po oczyszczeniu deklaracje katalogowe PostgreSQL dla
+  wbudowanych typów bazowych, zakresowych i wielozakresowych oraz
+  zatwierdzonych typów rozszerzeń `citext`, `vector`, `halfvec`, `sparsevec`,
+  `hstore`, `geometry` i `geography`. Prefiksy schematów są usuwane przed
+  zapisaniem deklaracji. Kanoniczne deklaracje zawierające identyfikatory w
+  cudzysłowie, w tym wbudowany typ PostgreSQL `"char"`, nadal są pomijane.
+- Zachowaj domeny, typy wyliczeniowe, typy złożone, inne rozszerzenia oraz inne nazwy typów zdefiniowanych przez użytkownika poza Blueprint. Jeśli opcjonalne zapytanie o pochodzenie typu nie może zostać zakończone, dotknięte nowe deklaracje są pomijane, bez usuwania informacji o tabelach lub kolumnach. Jeden nieczytelny opcjonalny wiersz pomija tylko dane zawarte w tym wierszu, pozostawiając inne, czytelne dane dostępne. Obowiązkowy katalog kolumn nadal dostarcza wbudowane deklaracje czasu i znaczników czasu.
+- Dodaj deklaracje czasu i znaczników czasu PostgreSQL, zachowując
+  zadeklarowaną precyzję i identyfikator strefy czasowej, bez zachowywania
+  identyfikatorów źródła.
+- Zarejestruj informacje o strukturze kolumn PostgreSQL: `type_kind` dla kolumn
+  tablicowych, domenowych, złożonych, zakresowych i wyliczeniowych,
+  `member_count` dla dokładnej liczby elementów wyliczenia oraz
+  `domain_has_check`, które
+  uwzględnia ograniczenia CHECK odziedziczone z domen bazowych. Nazwy typów i
+  etykiety wyliczeń nigdy nie są zapisywane. Jeśli to opcjonalne zapytanie nie
+  może zostać zakończone, pomijane są tylko te informacje.
+
+### Bezpieczeństwo i zależności
+
+- W tym wydaniu zaktualizowano Arrow, Parquet, TLS, asynchroniczne środowisko uruchomieniowe
+  oraz zależności związane z kompresją do aktualnych, kompatybilnych wersji, wraz z odpowiednimi informacjami o licencjach i oświadczeniami
+  stron trzecich. Usunięto nieutrzymywaną zależność `rustls-pemfile`, korzystając
+  z utrzymywanej obsługi PEM w `rustls-pki-types`; kontrole bezpieczeństwa
+  zachowują tylko udokumentowane wyjątki dla zależności, które nie mają
+  wersji poprawek.
+- Tryb MySQL `verify-ca` klasyfikuje błędy rustls dotyczące nazwy certyfikatu
+  według ich typu. Weryfikuje podany łańcuch CA bez wymagania zgodnej nazwy
+  hosta, a każdy inny błąd certyfikatu pozostaje krytyczny.
+
+- Akceptowane są pliki SQL Server CA zawierające pakiet certyfikatów PEM lub pojedynczy certyfikat DER. Początkowy znacznik kolejności bajtów UTF-8 jest ignorowany w przypadku plików utworzonych przez starsze wersje Windows PowerShell.
+- Blueprint akceptuje teraz pliki CA dla PostgreSQL i MySQL rozpoczynające się znacznikiem kolejności bajtów UTF-8, tak jak wcześniej dla SQL Server.
+
+### Wspólny rdzeń Blueprint
+
+- Wspólna biblioteka rdzeniowa Blueprint, która odczytuje i weryfikuje pliki
+  Blueprint, została poddana wewnętrznym poprawkom. Wynik Blueprint z CLI nie
+  uległ zmianie w wyniku tych poprawek.
+
+### Pakiet przechwytywania Oracle w wersji zapoznawczej
+
+- W tej wersji skrypty Oracle Basic DBA zostały zmienione, co spowodowało zmianę sumy kontrolnej zapisanego skryptu. Jeśli plik spool pochodzi ze starszego pakietu, Blueprint odrzuca go z kodem `DBP1505E`. Administrator bazy danych musi ponownie przechwycić dane za pomocą pakietu dostarczonego z wersją 1.6.1, aby uzyskać nowy plik spool.
+
+### Prezentacja
+
+- Odśwież slajd tytułowy, umieszczając logo DBWarp Blueprint oraz akcent
+  kolorystyczny Blueprint Sky i logo DBWarp w prawym dolnym rogu. Pozostałe
+  slajdy zachowaj w dotychczasowej kolorystyce firmy.
+- Umieść logo DBWarp Blueprint w stopce każdego slajdu z treścią, w rozmiarze
+  poprzedniego znaku słownego.
+
+### Terminal
+
+- Logo terminala to teraz znak DBWarp Blueprint wybierany na podstawie
+  szerokości: w jednym wierszu od 90 kolumn, z DBWarp nad Blueprint od 48
+  kolumn oraz jako zwykły tekst w węższych terminalach. Szerokość jest
+  odczytywana z konsoli w systemach Windows, Linux i macOS.
+- `--help` i `--version` wyświetlają logo tylko wtedy, gdy ich wyjście trafia
+  do terminala. Wyjście przekierowane lub przechwycone zawiera więc tylko
+  tekst. `--banner` zawsze wyświetla logo.
+- Próbkowane warianty `half`, `blocks` i `braille` logo DBWarp zostały
+  wycofane. `--banner-mode` nadal akceptuje te wartości, a każda z nich
+  wyświetla znak DBWarp Blueprint.
+
+### Środowisko źródłowe SQL Server
+
+- Żądaj opcjonalnych danych o zasobach systemu operacyjnego SQL Server dla
+  każdego trybu szczegółów artefaktów z wyjątkiem `none`:
+  `summary`, `graph` i `analyzed`. W przypadku `--artifact-detail none`
+  dane o zasobach nie są żądane. Niedostępny DMV wpływa tylko na dodatkowe
+  informacje o środowisku źródłowym.
+
+### Sformułowania dla operatorów i prezentacji
+
+- W przypadku błędów wersji zapoznawczej Oracle używaj stabilnych,
+  niezawierających identyfikatorów tokenów przyczyny zamiast nazw
+  diagnostycznych zależnych od implementacji. Uprość ostrzeżenia Oracle, pomoc
+  CLI, metadane prezentacji i slajd dotyczący zaufania, aby opisywały
+  zachowanie widoczne dla operatora, a nie wewnętrzne typy lub metody
+  implementacji.
+
+
+- Zachowaj ukończony Blueprint, jeśli nie można zapisać opcjonalnej prezentacji
+  PowerPoint. Polecenie zgłasza `DBP1506W` i kończy się powodzeniem.
+- Wyświetl ostrzeżenie `DBP1431W`, gdy wymagane dane katalogowe powodują
+  pominięcie co najmniej jednego wybranego właściciela Oracle, zachowując
+  wszystkich właścicieli z czytelnymi danymi.
+
 ## 1.6.0
 
 ### Schemat Blueprint v7

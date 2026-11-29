@@ -34,7 +34,7 @@ vérifiez chaque pièce jointe avant de la partager.
 
 ## Configurations prises en charge
 
-[STATUS.md](../../STATUS.md) décrit les fonctionnalités et les versions de base de données prises en charge. [BUILD.md](BUILD.md) décrit les exigences de compilation spécifiques à la plateforme et à l'authentification. Rust est fixé à la version exacte indiquée dans `rust-toolchain.toml` ; les autres chaînes d'outils n'ont pas nécessairement été testées.
+[STATUS.md](../../STATUS.md) décrit les fonctionnalités et les versions de bases de données prises en charge. [BUILD.md](BUILD.md) décrit les exigences de construction spécifiques à la plateforme et à l'authentification. Les constructions à partir de la source acceptent un compilateur Rust installé dont la version est au moins celle indiquée par `rust-version` dans `Cargo.toml`. Les constructions de version utilisent le compilateur exact présent dans `release-toolchain.toml` et l'enregistrent dans `PROVENANCE.json`.
 
 Les directives de permissions pour les services gérés ne constituent pas une affirmation que chaque service ou configuration a été testé. Utilisez les [exigences de permissions](../../sql/grants/DATABASE_PERMISSIONS.md) correspondantes et testez la configuration exacte avant toute utilisation en production.
 

@@ -513,7 +513,9 @@ def build_blueprint(
                         "ordinal": int(c["attnum"]),
                         "type": _normalize_type(engine, str(c.get("type", ""))),
                         "nullable": not bool(c.get("not_null", False)),
-                        "len_avg": _round_len_avg(max(int(c.get("avg_width", 0)), 0)),
+                        "len_avg": (_round_len_avg(max(int(c["avg_width"]), 0))
+                                    if engine == "postgresql" and c.get("avg_width") is not None
+                                    else 0),
                         "len_p95": 0,
                         "style": "",
                     },

@@ -25,8 +25,7 @@ Los demás ejemplos utilizan `./dbwarp-blueprint`. Después de compilar desde el
 código fuente, ejecute directamente `target/release/dbwarp-blueprint` o copie
 ese archivo a `./dbwarp-blueprint` antes de seguirlos.
 
-Si la cadena de herramientas Rust fijada aún no está instalada y se permite el
-acceso de red revisado, autorícelo explícitamente:
+Utilice un compilador Rust instalado cuya versión sea igual o superior a la indicada por `rust-version` en `Cargo.toml` (actualmente 1.94.0). Un compilador más reciente funciona sin descargar el compilador de la versión publicada. Si no hay un compilador adecuado instalado y se permite el acceso a la red, autorice explícitamente la instalación del compilador de la versión publicada:
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -36,18 +35,18 @@ ALLOW_NETWORK=1 ./build.sh
 
 `build.sh` es deliberadamente conservador:
 
-- lee la versión fijada de Rust desde `rust-toolchain.toml`;
-- utiliza el `rustc` existente si coincide con la versión fijada;
+- lee la versión mínima de Rust desde `Cargo.toml`.
+- utiliza su `rustc` instalado en esa versión o superior, y su caché existente de Cargo.
 - se niega a descargar Rust salvo que se establezca `ALLOW_NETWORK=1`;
 - fija la versión de arranque de rustup y verifica su SHA-256 oficial antes de usarla;
-- mantiene el estado de la cadena de herramientas bajo `./build/`;
+- mantiene cualquier estado de la herramienta descargada bajo `./build/`.
 - utiliza Cargo.lock para obtener versiones de dependencias reproducibles;
 - compila de forma predeterminada con `cargo build --release --locked`;
 - cambia automáticamente a `--frozen --offline --locked` cuando se ejecuta
   desde un paquete de código fuente con dependencias incluidas;
 - rechaza `DBWARP_BLUEPRINT_OFFLINE=1` salvo que exista `vendor-crates/`;
 - muestra el SHA256 del binario resultante;
-- incorpora en la auditoría la revisión exacta del código fuente y el estado del árbol de trabajo.
+- registra la revisión del origen y el estado "modificado" de Git en el registro de auditoría. Un archivo descomprimido lleva consigo la revisión de su origen e informa su estado "modificado" como `unknown`.
 
 No utiliza `sudo` ni modifica la instalación de Rust del sistema.
 
@@ -146,6 +145,8 @@ cargo build --release --locked --features integrated-auth-gssapi
 ## Reproducir un binario de versión
 
 `./build.sh` demuestra que el origen revisado se compila correctamente; la identidad de bytes requiere, además, todas las entradas de compilación nativa completas de la versión. Consulte la revisión exacta del origen registrada en `PROVENANCE.json`, publicada con cada versión, utilice su lista de destinos y características, la cadena de herramientas Rust especificada, la compilación nativa registrada compiler/linker, la marca de tiempo del commit como `SOURCE_DATE_EPOCH` y las rutas de remapeo y las banderas del enlazador del flujo de trabajo de la versión. Las versiones de Windows también utilizan `clang-cl` y `/Brepro`.
+
+`release-toolchain.toml` fija el compilador utilizado por las versiones de lanzamiento; no selecciona un compilador para las compilaciones de código fuente ordinarias. Para seleccionar explícitamente el compilador registrado con rustup, utilice `RUSTUP_TOOLCHAIN=<recorded version> ./build.sh` o `cargo +<recorded version> build --release --locked` junto con las otras entradas de compilación registradas.
 
 Tras reproducir esas entradas, compare el binario extraído con el resultado local:
 

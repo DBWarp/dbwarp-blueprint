@@ -45,6 +45,14 @@ Lee:
 - recuentos aproximados de filas;
 - tamaños de tablas e índices;
 - familias de tipos de columnas, posibilidad de valores nulos y estadísticas de longitud redondeadas cuando están disponibles;
+- declaraciones de tipos nativos saneadas cuando son compatibles. PostgreSQL
+  registra sin prefijos de esquema las declaraciones de tipos integrados y
+  extensiones aprobadas aptas para serializarse después del saneamiento, pero
+  nunca escribe nombres de dominios, enumeraciones, tipos compuestos u otros
+  tipos definidos en el sitio. Si la consulta opcional sobre el origen del
+  tipo no puede completarse, esas declaraciones se omiten sin retirar el
+  inventario de tablas o columnas;
+- PostgreSQL datos estructurales de las columnas, sin nombres de tipo ni etiquetas de enumeración: `type_kind` (`array`, `domain`, `composite`, `range` o `enum`), el número exacto y positivo de miembros de la enumeración (`member_count`) (los miembros se cuentan sin seleccionar ni conservar sus etiquetas), y `domain_has_check`, que registra si un dominio, o un dominio base del que hereda, tiene una restricción CHECK. Si la consulta opcional del tipo estructural falla, solo se omiten estos datos;
 - tipo de índice, unicidad y ordinales de columnas anonimizados;
 - estructura del grafo de claves foráneas cuando está disponible;
 - bandas aproximadas de capacidad del origen que devuelve el punto de conexión de la base de datos cuando están disponibles;
@@ -64,9 +72,15 @@ servidor de base de datos.
 
 PostgreSQL y MySQL exponen una configuración de búfer de base de datos con los permisos mínimos normales, por lo que la memoria es evidencia parcial con base `database-buffer-cache` y la CPU sigue siendo desconocida.
 
-SQL Server solicita la capacidad del entorno de origen únicamente con `--artifact-detail graph` o `analyzed`, los modos de nivel avanzado. Los modos básico y estándar no realizan una consulta de capacidad del sistema operativo y registran las bandas de capacidad como `not-requested`.
-
-El script mejorado otorga los permisos `VIEW SERVER STATE` (2019) o `VIEW SERVER PERFORMANCE STATE` (2022/2025) requeridos a nivel de servidor en un lote separado que un administrador de bases de datos (DBA) puede eliminar. Si una captura mejorada no puede leer la DMV, la captura continúa y registra el catálogo como no legible en lugar de utilizar valores locales de la máquina o inventar capacidades.
+SQL Server solicita la capacidad del entorno de origen con `--artifact-detail summary`,
+`graph` o `analyzed`. Con `--artifact-detail none`, no realiza una consulta
+de capacidad del sistema operativo y registra las bandas de capacidad como
+`not-requested`. El script de concesión Enhanced proporciona los permisos de
+servidor necesarios `VIEW SERVER STATE` (2019) o `VIEW SERVER PERFORMANCE STATE` (2022/2025) en un
+lote separado que un administrador de bases de datos puede eliminar. Los
+niveles de permisos inferiores omiten intencionadamente ese permiso. Si una
+captura no puede leer la DMV, continúa y registra el catálogo como ilegible en
+lugar de usar valores de la máquina local o inventar capacidad.
 
 Esta ruta de captura no contacta ninguna API de nube, Kubernetes, hipervisor o
 sistema operativo.

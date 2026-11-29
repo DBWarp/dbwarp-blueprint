@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-logo-dark.png">
-    <img src="../../.github/assets/dbwarp-logo-light.png" alt="DBWarp" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-blueprint-lockup-dark.png">
+    <img src="../../.github/assets/dbwarp-blueprint-lockup-light.png" alt="DBWarp Blueprint" width="420">
   </picture>
 </p>
 
@@ -43,6 +43,8 @@ La distance est le facteur déterminant. Plus vos données doivent voyager loin,
 Exécutez `dbwarp-blueprint` dans votre propre environnement pour produire un fichier `blueprint.toml` anonymisé, consultable et de taille limitée, que DBWarp peut utiliser pour dimensionner et planifier la migration, sans avoir accès à la base de données, aux fichiers de sauvegarde, aux noms de schémas ou aux données des lignes.
 
 Il se connecte à PostgreSQL, MySQL ou SQL Server, lit les métadonnées du catalogue, mesure éventuellement la compression locale à partir d'un échantillon de lignes de taille limitée et écrit du TOML en texte brut. Il peut aussi dériver un Blueprint depuis des fichiers Parquet ou Avro locaux en mode hors ligne lorsque l'entrée est déjà un fichier de données structurées plutôt qu'une base de données active. Vous pouvez ouvrir la sortie, en vérifier chaque ligne et décider de la partager ou non.
+
+La capture du catalogue Oracle Basic est prise en charge en version préliminaire : un DBA exécute le [pack de capture](../../sql/capture/README.md) sur le serveur de base de données, et le fichier spool est converti hors ligne. Ses permissions de base de données sont décrites dans [ORACLE_PREVIEW.md](../../sql/grants/ORACLE_PREVIEW.md).
 
 Facultativement, `--deck blueprint.pptx` écrit également une synthèse PowerPoint du même Blueprint anonymisé. La présentation peut être écrite pendant une exécution sur une base de données active ou ultérieurement à partir d'un fichier TOML vérifié avec `--from-toml blueprint.toml --deck blueprint.pptx`. Le module de création de présentations est intégré au binaire Rust et n'établit aucune connexion réseau.
 
@@ -270,15 +272,15 @@ Pour plusieurs bases de données, plusieurs tables/datasets, ou pour une analyse
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -288,10 +290,10 @@ pas l'ensemble du répertoire de travail par défaut. Vous pouvez en afficher le
 contenu, en extraire des éléments ou créer un bundle Blueprint empaqueté et vérifié séparément :
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
-./dbwarp-blueprint --bundle-extract customer-blueprint-bundle/bundle.toml \
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 --out table-042.blueprint.toml
-./dbwarp-blueprint --bundle-pack customer-blueprint-bundle --out customer-blueprint-bundle.packed.toml
+./dbwarp-blueprint --bundle-pack blueprint-bundle --out blueprint-bundle.packed.toml
 ```
 
 Consultez [`docs/BATCH_AND_BUNDLES.md`](BATCH_AND_BUNDLES.md) pour la syntaxe

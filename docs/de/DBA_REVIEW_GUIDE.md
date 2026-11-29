@@ -45,6 +45,14 @@ Es liest:
 - ungefähre Zeilenzahlen;
 - Tabellen- und Indexgrößen;
 - Spaltentypfamilien, NULL-Zulässigkeit und gerundete Längenstatistiken, soweit verfügbar;
+- bereinigte native Typdeklarationen, sofern unterstützt. PostgreSQL zeichnet
+  für die bereinigte Serialisierung geeignete Deklarationen integrierter und
+  genehmigter Erweiterungstypen ohne Schemapräfixe auf, schreibt jedoch
+  niemals am Standort definierte Domain-, Enum-, Composite- oder andere
+  benutzerdefinierte Typnamen. Wenn die optionale Abfrage zur Typherkunft
+  nicht abgeschlossen werden kann, werden diese Deklarationen weggelassen,
+  ohne das Tabellen- oder Spalteninventar zu entfernen;
+- PostgreSQL Strukturinformationen zu Spalten, ohne Typnamen oder Enum-Bezeichnungen: `type_kind` (`array`, `domain`, `composite`, `range` oder `enum`), die exakte positive Anzahl der Enum-Elemente (`member_count`) (die Elemente werden gezählt, ohne ihre Bezeichnungen auszuwählen oder beizubehalten), und `domain_has_check`, das speichert, ob ein Domänentyp oder ein Basistyp, den er erbt, eine CHECK-Einschränkung hat. Wenn die optionale Abfrage zu den strukturellen Typen fehlschlägt, werden nur diese Informationen ausgelassen.
 - Indextyp, Eindeutigkeit und anonymisierte Spaltenordnungsnummern;
 - Struktur des Fremdschlüsselgraphen, soweit verfügbar;
 - bestmögliche grobe Quellkapazitätsbänder, die der Datenbankendpunkt zurückgibt;
@@ -64,9 +72,16 @@ Arbeitsstation als Datenbankserver dar.
 
 PostgreSQL und MySQL legen eine Datenbank-Puffer-Einstellung offen, die unterhalb der normalen Mindestberechtigungen liegt, sodass der Speicher nur teilweise ein Beweis ist, basierend auf `database-buffer-cache`, und die CPU-Auslastung bleibt unbekannt.
 
-SQL Server fordert nur die Ressourcen der Quellumgebung mit `--artifact-detail graph` oder `analyzed`, den erweiterten Modi, an. Die Basis- und Standardmodi führen keine Abfrage der Betriebssystemressourcen durch und protokollieren die Ressourcenbereiche als `not-requested`.
-
-Das verbesserte Skript gewährt die erforderliche serverweite `VIEW SERVER STATE` (2019) oder `VIEW SERVER PERFORMANCE STATE` (2022/2025) in einem separaten Batch, den ein Datenbankadministrator entfernen kann. Wenn eine verbesserte Erfassung die DMV nicht lesen kann, wird die Erfassung fortgesetzt und der Katalog als nicht lesbar protokolliert, anstatt lokale Maschinenwerte zu verwenden oder Kapazitäten zu erfinden.
+SQL Server fordert Quellumgebungskapazität mit `--artifact-detail summary`, `graph`
+oder `analyzed` an. Mit `--artifact-detail none` wird keine Abfrage der
+Betriebssystemkapazität ausgeführt; die Kapazitätsbänder werden als
+`not-requested` aufgezeichnet. Das Enhanced-Berechtigungsskript stellt die
+erforderlichen serverweiten Berechtigungen `VIEW SERVER STATE` (2019) oder
+`VIEW SERVER PERFORMANCE STATE` (2022/2025) in einem separaten Batch bereit, den ein
+Datenbankadministrator entfernen kann. Die niedrigeren Berechtigungsstufen
+lassen diese Berechtigung bewusst aus. Wenn eine Erfassung das DMV nicht lesen
+kann, wird sie fortgesetzt und der Katalog als nicht lesbar aufgezeichnet,
+statt Werte des lokalen Rechners zu übernehmen oder Kapazität zu erfinden.
 
 Dieser Erfassungspfad kontaktiert keine Cloud-, Kubernetes-, Hypervisor- oder
 Betriebssystem-API.

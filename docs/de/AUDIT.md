@@ -26,7 +26,7 @@ Das Werkzeug liest die vom aktiven Modus ausgewählten Eingaben:
 | `--password-file PATH` | Falls angegeben | Wird einmal gelesen. Der DBWarp-eigene `Secret`-Puffer wird beim Verwerfen genullt; Datenbanktreiber können eigene Kopien wie in SECURITY.md dokumentiert behalten. Wird unter Unix bei Lesezugriff für Gruppe/Andere abgelehnt. |
 | `--anonymization-key-file PATH` | Falls angegeben | Ein HMAC-Schlüssel mit 32 Bytes oder 64 Hexadezimalzeichen, den Sie verwahren. Wird unter Unix bei Lesezugriff für Gruppe/Andere abgelehnt. Der Schlüssel wird nie ausgegeben. |
 | `--azure-token-file PATH` | Falls angegeben | SQL-Server-Entra-ID-Token. Wird einmal gelesen; der DBWarp-eigene `Secret`-Puffer wird beim Verwerfen genullt. Wird unter Unix bei Lesezugriff für Gruppe/Andere abgelehnt. |
-| `--tls-ca PATH` | Falls angegeben | Vertrauenswürdiges CA-PEM, das beim Verbindungsaufbau gelesen wird. PostgreSQL/MySQL akzeptieren ein Bundle; SQL Server akzeptiert genau ein Zertifikat. Die bereitgestellte Datei ersetzt die Standard-Stammzertifikate der Engine. |
+| `--tls-ca PATH` | Falls angegeben | Die vertrauenswürdige CA-Datei wird beim Verbindungsaufbau gelesen. PostgreSQL/MySQL akzeptieren ein PEM-Bundle; SQL Server akzeptiert ein PEM-Bundle oder ein einzelnes DER-Zertifikat und ignoriert ein führendes UTF-8-Byte-Order-Mark. Die bereitgestellte Datei ersetzt die Standard-Stammzertifikate der Engine. |
 | `--tls-cert PATH` | Falls angegeben | PostgreSQL-/MySQL-TLS-Clientzertifikat (PEM), das beim Verbindungsaufbau gelesen wird. Wird bei SQL Server mit `DBP1015E` abgelehnt. |
 | `--tls-key PATH` | Falls angegeben | PostgreSQL-/MySQL-TLS-Clientschlüssel (PEM). Wird unter Unix bei Lesezugriff für Gruppe/Andere abgelehnt. Wird beim Verbindungsaufbau gelesen und bei SQL Server mit `DBP1015E` abgelehnt. |
 | `--from-toml PATH` | Falls angegeben | Vorhandene dbwarp-blueprint-TOML-Datei, die lokal gelesen wird, um ohne Datenbankverbindung eine Präsentation zu erstellen. |
@@ -35,7 +35,7 @@ Das Werkzeug liest die vom aktiven Modus ausgewählten Eingaben:
 | `--batch-manifest PATH` | Falls angegeben | Manifest sowie alle darin referenzierten lokalen Eingabe-, Anmeldedaten-, Token- und TLS-Pfade. |
 | `--bundle-list`, `--bundle-extract`, `--bundle-pack` | Falls angegeben | Bundle-TOML und relative Blueprint-Dateien, die zum Auflisten, Extrahieren oder Packen benötigt werden. |
 | steuerndes Terminal/Konsole (`/dev/tty` auf Unix-ähnlichen Systemen) | Wenn keine Passwortquelle angegeben ist | Eingabeaufforderung mit deaktivierter Anzeige. |
-| (nur zur Build-Zeit) `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `.dbwarp-source-revision` in vendorten Releases, `vendor/*`, `vendor-crates/*` in Offline-Bundles | Nur bei Ausführung von `./build.sh` | Toolchain-, Quellprovenienz- und übliche Cargo-Build-Eingaben |
+| (nur zur Build-Zeit) `release-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `.dbwarp-source-revision` in vendorten Releases, `vendor/*`, `vendor-crates/*` in Offline-Bundles | Nur bei Ausführung von `./build.sh` | Toolchain-, Quellprovenienz- und übliche Cargo-Build-Eingaben |
 
 Die Anwendung besitzt keinen ausdrücklichen Pfad zum Lesen von:
 - `~/.pgpass`, `~/.my.cnf`, `~/.aws/credentials`, `~/.azure/credentials`
@@ -71,7 +71,7 @@ Wenn `--password-env VAR_NAME` oder `--user-env VAR_NAME` angegeben ist, liest d
 
 Plattformbibliotheken für Datenbank, TLS, DNS und integrierte Authentifizierung können eigene Variablen und Konfiguration außerhalb dieser Anwendungsliste konsultieren. Verwenden Sie eine Betriebssystemablaufverfolgung, wenn die Richtlinie ein vollständiges Prozess- und Bibliotheksinventar verlangt.
 
-Bei der Ausführung von `./build.sh` liest das Skript `PINNED_RUST` (Überschreibung), `ALLOW_NETWORK` (Opt-in für den Download von rustup-init), `TARGET` (Cross-Compile-Ziel) sowie die üblichen Cargo-/rustup-Variablen. Das Werkzeug selbst liest keine davon zur Laufzeit.
+Wenn `./build.sh` ausgeführt wird, liest es `ALLOW_NETWORK` (opt-in für den rustup-init-Download), `TARGET` (Ziel für die Cross-Kompilierung), `DBWARP_BLUEPRINT_FEATURES` (Cargo-Funktionen, die aktiviert werden sollen), `DBWARP_BLUEPRINT_OFFLINE` (erfordert einen Offline-Build mit mitgelieferten Abhängigkeiten), `DBWARP_BLUEPRINT_BUILD_REVISION` und `DBWARP_BLUEPRINT_BUILD_DIRTY` (überschreibt die aufgezeichnete Quellversion und den Arbeitsbereichszustand), `CARGO_TARGET_DIR` (wo die erstellte Binärdatei zu finden ist), `RUSTFLAGS` (erweitert mit einem Pfad-Remapping-Schalter) sowie die Standard-Cargo/rustup-Variablen. Keines dieser Elemente wird vom Tool selbst zur Laufzeit gelesen.
 
 ## Auditprotokoll pro Lauf
 
@@ -83,7 +83,7 @@ Beispiel (Tier 1):
 === dbwarp-blueprint audit ===
 build_source_revision: 0123456789abcdef0123456789abcdef01234567
 build_source_dirty:    false
-build_toolchain:     1.94.0 (vendored)
+build_toolchain:     1.99.1
 mode:                tier-1
 started_at_unix_ms:  1745596800000
 outcome:             ok
@@ -197,7 +197,7 @@ trust_assertions:
   - the anonymization key and source identifiers are not written to the Blueprint
   - artifact summary stores bounded counts and external-prerequisite classes; no object identities or definitions
   - artifact output excludes source object names, SQL text, endpoints, credentials, keys, certificates, and binaries
-  - credential entered through the Secret wrapper and its buffer is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
+  - credential entered through a protected input buffer that is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
 
 run_duration_ms:    142
 finished_at_unix_ms: 1745596800142
@@ -225,7 +225,7 @@ Das Auditprotokoll:
 - erklärt dem Modus entsprechende Vertrauensaussagen (Tier 1 bzw. Tier 2);
 - verwendet ein stabiles Textformat, doch Werte können sich mit Datenbankzustand, Zeitablauf, Warnungen und dem standardmäßig neuen Anonymisierungsschlüssel ändern. Verwenden Sie für genehmigte Vergleiche denselben geschützten `--anonymization-key-file` und schreiben Sie `--generated-at` fest; Zeitfelder variieren weiterhin.
 
-**Bedingte Ausgabe der Vertrauensaussage.** Die Zeile „credential entered through the Secret wrapper...“ wird nur bei Läufen ausgegeben, in denen tatsächlich Anmeldedaten gelesen wurden. Fehlerpfade, die vor der Erfassung von Anmeldedaten abbrechen (URI-Parsingfehler, Ablehnung von in URIs eingebetteten Passwörtern, Probelauf usw.), geben diese Zeile bewusst *nicht* aus — über Anmeldedaten, die nie abgerufen wurden, kann keine Aussage getroffen werden. Verwenden Sie das Vorhandensein/Fehlen der Zeile zusammen mit `auth.password_source`, um festzustellen, ob die Verarbeitung von Anmeldedaten in einem bestimmten Lauf ausgeübt wurde.
+**Bedingte Ausgabe der Vertrauensaussage.** Die Zeile „credential entered through a protected input buffer...“ wird nur bei Läufen ausgegeben, in denen tatsächlich Anmeldedaten gelesen wurden. Fehlerpfade, die vor der Erfassung von Anmeldedaten abbrechen (URI-Parsingfehler, Ablehnung von in URIs eingebetteten Passwörtern, Probelauf usw.), geben diese Zeile bewusst *nicht* aus — über Anmeldedaten, die nie abgerufen wurden, kann keine Aussage getroffen werden. Verwenden Sie das Vorhandensein/Fehlen der Zeile zusammen mit `auth.password_source`, um festzustellen, ob die Verarbeitung von Anmeldedaten in einem bestimmten Lauf ausgeübt wurde.
 
 Der Audit-Prozess wird bei erfolgreichen und fehlgeschlagenen Abläufen ausgeführt, einschließlich Fehlern bei der Parsierung von Befehlszeilen nach dem Start. Wenn das Tool während der Ausführung fehlschlägt, wird das Audit-Protokoll weiterhin auf stderr und auf `--audit-log PATH` ausgegeben, falls angegeben, wobei `outcome: error: <stage>` verwendet wird, damit Sie einen Nachweis darüber haben, was versucht wurde, bevor der Fehler auftrat.
 

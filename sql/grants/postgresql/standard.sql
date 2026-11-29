@@ -60,10 +60,9 @@
 
 \set ON_ERROR_STOP on
 SELECT current_database() AS database \gset
-SELECT :'password' = 'CHANGE-ME' AS password_unchanged \gset
+SELECT :'password' IN ('', 'CHANGE-ME') AS password_unchanged \gset
 \if :password_unchanged
-  \echo 'ERROR: edit the password line at the top of this file before running it.'
-  \quit
+  DO $$ BEGIN RAISE EXCEPTION 'Set the collector password before running this script'; END $$;
 \endif
 
 SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'role') AS role_missing \gset

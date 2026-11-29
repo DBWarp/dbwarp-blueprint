@@ -21,9 +21,7 @@
   --out pg-appdb.blueprint.toml --yes
 ```
 
-無人実行では、`DBWARP_BLUEPRINT_LANG=fr` または標準のプロセスロケールを設定します。
-明示的な `--lang` が常に優先されます。DBP コードと低レベルのドライバー詳細は
-正規の形式を維持するため、ローカライズされた失敗も検索してサポートと共有できます。
+無人実行の場合、`DBWARP_BLUEPRINT_LANG=fr` または標準プロセスロケールを設定してください。明示的に指定された `--lang` は常に優先されます。DBP コードや低レベルのドライバ詳細情報は、変更されずに保持されるため、ローカライズされた問題が発生した場合でも、問題報告書で検索および引用できます ( [SUPPORT.md](SUPPORT.md) を参照)。
 
 ## レシピ: 内部 CA を使用する PostgreSQL
 
@@ -79,9 +77,9 @@
 ```
 
 SQL Server で証明書を検証する TLS モードは、`--tls-ca` を省略すると
-オペレーティングシステムのトラストストアを使用します。指定する `.pem` または
-`.crt` ファイルには CA 証明書を正確に 1 つだけ含める必要があり、そのルートを
-置き換えます。`verify-ca` と `verify-full` はどちらも接続先のホスト名を検証します。
+オペレーティングシステムのトラストストアを使用します。指定した `.pem` または
+`.crt` の PEM バンドル、あるいは 1 つの `.der` 証明書がそのルートを置き換えます。
+`verify-ca` と `verify-full` はどちらも接続先のホスト名を検証します。
 
 ## レシピ: SQL Server Entra ID トークン
 
@@ -106,10 +104,7 @@ az account get-access-token \
   --audit-log mssql-entra.audit.txt
 ```
 
-Azure SQL はパブリック CA の証明書を提示するため、このレシピでは `--tls-ca` を
-設定せず、オペレーティングシステムのトラストストアを使用します。指定した
-`--tls-ca` ファイルは、そのストアを 1 つの証明書で置き換えます。
-[TLS](TLS.md)を参照してください。
+Azure SQL は、公開された CA からの証明書を提示するため、この手順では `--tls-ca` を設定せず、オペレーティングシステムの信頼ストアを使用します。提供された `--tls-ca` ファイルは、そのストアを置き換えます。詳細については [TLS](TLS.md) を参照してください。
 
 ## レシピ: カタログのみのセキュリティレビュー
 
@@ -194,7 +189,7 @@ RTT プローブは行データを読み取りません。各クエリは定数�
 
 複数のデータベースに対して、レビュー可能な1つのパッケージを使用したい場合は、バッチマニフェストを使用してください。
 
-`customer.batch.toml`:
+`sources.batch.toml`:
 
 ```toml
 [defaults]
@@ -231,8 +226,8 @@ tags = ["warehouse"]
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -240,8 +235,8 @@ tags = ["warehouse"]
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -289,14 +284,14 @@ tags = ["lake", "events"]
 バッチ実行後、ソースを一覧表示します:
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 1 つのソースを抽出します:
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -305,7 +300,7 @@ tags = ["lake", "events"]
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```
@@ -318,8 +313,8 @@ tags = ["lake", "events"]
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 パックされたファイルには、オペレーターが指定したソース ID、タグ、データセットグループ ID、監査パスのメタデータが残ります。匿名の値を使用し、パック済み TOML を検査して、承認済みチャネルだけで転送してください。
@@ -330,7 +325,7 @@ tags = ["lake", "events"]
 
 ```text
 blueprint-share/
-  customer-blueprint-bundle.packed.toml
+  blueprint-bundle.packed.toml
 ```
 
 ## レシピ: レビュー済み TOML からのオフラインデッキ

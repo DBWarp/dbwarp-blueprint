@@ -7,6 +7,7 @@ fn dbwarp_blueprint(arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_dbwarp-blueprint"))
         .args(arguments)
         .env_remove("NO_COLOR")
+        .env_remove("COLUMNS")
         .env("TERM", "xterm-256color")
         .env("COLORTERM", "truecolor")
         .output()
@@ -51,18 +52,23 @@ fn redirected_banner_is_plain_lockup_with_tagline() {
     assert!(!contains_ansi(&output.stdout));
     let text = String::from_utf8(output.stdout).expect("UTF-8 banner");
     assert!(text.contains("____"), "missing drawn wordmark:\n{text}");
-    assert!(text.contains("\\\\"), "missing chevrons:\n{text}");
+    assert!(
+        text.contains("| __ )| |_   _"),
+        "missing Blueprint:\n{text}"
+    );
     assert!(text.contains("Global Data"), "missing tagline:\n{text}");
     assert!(text.contains("Local Speeds"), "missing tagline:\n{text}");
 }
 
 #[test]
-fn banner_mode_half_plain_uses_half_blocks() {
-    let output = dbwarp_blueprint(&["--banner-mode", "half", "--banner"]);
-    assert!(output.status.success());
-    assert!(!contains_ansi(&output.stdout));
-    let text = String::from_utf8(output.stdout).expect("UTF-8 banner");
-    assert!(text.contains('\u{2580}'), "missing half-block:\n{text}");
+fn compatibility_banner_modes_draw_the_same_lockup() {
+    let expected = dbwarp_blueprint(&["--banner"]).stdout;
+    for mode in ["half", "blocks", "braille"] {
+        let output = dbwarp_blueprint(&["--banner-mode", mode, "--banner"]);
+        assert!(output.status.success(), "--banner-mode {mode} was refused");
+        assert!(!contains_ansi(&output.stdout));
+        assert_eq!(output.stdout, expected, "--banner-mode {mode}");
+    }
 }
 
 #[test]
@@ -85,15 +91,27 @@ fn forced_colour_banner_uses_truecolour() {
 }
 
 #[test]
-fn help_includes_lockup_and_banner_flag() {
+fn redirected_help_is_text_without_the_logo() {
+    // The logo is for a person at a terminal; --banner still draws it.
     let output = dbwarp_blueprint(&["--help"]);
     assert!(output.status.success());
     let text = String::from_utf8(output.stdout).expect("UTF-8 help");
-    assert!(text.contains("____"), "help missing drawn lockup:\n{text}");
-    assert!(text.contains("Global Data"));
+    assert!(
+        !text.contains("____"),
+        "redirected help drew the logo:\n{text}"
+    );
     assert!(text.contains("--banner"));
     assert!(text.contains("--banner-mode"));
     assert!(text.contains("--connect"));
+}
+
+#[test]
+fn redirected_version_is_only_the_version_line() {
+    let output = dbwarp_blueprint(&["--version"]);
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).expect("UTF-8 version");
+    assert_eq!(text.trim().lines().count(), 1, "{text}");
+    assert!(text.contains(env!("CARGO_PKG_VERSION")), "{text}");
 }
 
 #[test]

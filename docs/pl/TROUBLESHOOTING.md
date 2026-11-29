@@ -10,7 +10,7 @@ Błędy rozpoczynają się od stabilnego kodu komunikatu `DBPnnnnS`, na przykła
 
 ## Budowanie ze źródeł kończy się statusem 2 lub 3
 
-`build.sh` kończy działanie z kodem stanu 2, gdy zainstalowana wersja `rustc` nie odpowiada wersji określonej w `rust-toolchain.toml` i dostęp do sieci nie został wyraźnie zatwierdzony. Zainstaluj dokładnie tę wersję Rust, lub, po przeanalizowaniu zakresu pobierania, pozwól skryptowi pobrać jego zoptymalizowaną, zweryfikowaną sumą kontrolną wersję początkową:
+`build.sh` kończy działanie z kodem stanu 2, gdy żaden zainstalowany `rustc` nie spełnia minimalnych wymagań `rust-version` w `Cargo.toml` i dostęp do sieci nie został wyraźnie zatwierdzony. Zainstaluj tę wersję Rust lub nowszą, lub, po przeanalizowaniu zakresu pobierania, pozwól skryptowi na zainstalowanie kompilatora wersji wydania przez program rozruchowy zweryfikowany sumą kontrolną:
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -47,7 +47,7 @@ W Windows zmienne ustawień regionalnych zwykle nie są ustawione; podaj `--lang
 
 ## Nieprawidłowa szerokość lub kolory banera
 
-Szerokość pochodzi z `COLUMNS`, jeśli ją ustawiono, w przeciwnym razie z konsoli w Linux i macOS, a następnie wynosi 80 kolumn. Obsługa kolorów zależy od `NO_COLOR`, `TERM` i `COLORTERM`; brak `TERM`, normalny w Windows, wybiera 16 kolorów. Użyj `--color always`, `--color never` albo ustaw `COLUMNS`.
+Szerokość pochodzi z `COLUMNS`, jeśli ją ustawiono, w przeciwnym razie z konsoli w Linux, macOS i Windows, a następnie wynosi 80 kolumn. Obsługa kolorów zależy od `NO_COLOR`, `TERM` i `COLORTERM`; brak `TERM`, normalny w Windows, wybiera 16 kolorów. Użyj `--color always`, `--color never` albo ustaw `COLUMNS`.
 
 ## Hasło w URI jest odrzucane
 
@@ -91,11 +91,7 @@ Jeżeli nazwa hosta w certyfikacie jest niezgodna, popraw nazwę DNS lub certyfi
 
 ## Korzenie zaufania TLS dla SQL Server
 
-W trybach SQL Server weryfikujących certyfikat używany jest magazyn zaufania
-systemu operacyjnego, gdy pominięto `--tls-ca`. Dostarczony plik `.pem` lub
-`.crt` musi zawierać dokładnie jeden certyfikat CA i zastępuje te korzenie.
-Sterownik sprawdza nazwę hosta połączenia zarówno w trybie `verify-ca`, jak i
-`verify-full`.
+Dla SQL Server, tryby weryfikacji certyfikatów korzystają z repozytorium zaufanych certyfikatów systemu operacyjnego, gdy `--tls-ca` jest pomijany. Dostarczony plik `.pem` lub `.crt` może zawierać jeden lub więcej PEM CA certyfikatów; akceptowany jest również jeden `.der` certyfikat. Dostarczony plik zastępuje istniejące certyfikaty. Sterownik sprawdza nazwę hosta połączenia zarówno w trybie `verify-ca`, jak i `verify-full`.
 
 ## Wymagana zgoda
 

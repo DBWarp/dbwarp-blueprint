@@ -20,8 +20,10 @@ All examples elsewhere use `./dbwarp-blueprint`; after a source build, either
 run `target/release/dbwarp-blueprint` directly or copy that file to
 `./dbwarp-blueprint` before following them.
 
-If the pinned Rust toolchain is not already installed and reviewed network
-access is permitted, opt in explicitly:
+Use an installed Rust compiler at or above `rust-version` in `Cargo.toml`
+(currently 1.94.0). A newer compiler works without downloading the release
+compiler. If no suitable compiler is installed and network access is permitted,
+opt in to installing the release compiler:
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -31,17 +33,17 @@ ALLOW_NETWORK=1 ./build.sh
 
 `build.sh` is intentionally conservative:
 
-- reads the pinned Rust version from `rust-toolchain.toml`
-- uses your existing `rustc` if it matches the pinned version
+- reads the minimum Rust version from `Cargo.toml`
+- uses your installed `rustc` at that version or newer and its existing Cargo cache
 - refuses to download Rust unless `ALLOW_NETWORK=1` is set
 - pins the rustup bootstrap version and verifies its official SHA-256 before use
-- keeps toolchain state under `./build/`
+- keeps any downloaded toolchain state under `./build/`
 - uses Cargo.lock for reproducible dependency versions
 - builds with `cargo build --release --locked` by default
 - automatically switches to `--frozen --offline --locked` when run from a vendored source bundle
 - refuses `DBWARP_BLUEPRINT_OFFLINE=1` unless `vendor-crates/` is present
 - prints the SHA256 of the resulting binary
-- stamps the audit with the exact source revision and worktree dirty state
+- records the source revision and Git worktree dirty state in the audit. An unpacked archive carries its origin revision and reports its dirty state as `unknown`
 
 It does not use `sudo` and does not modify your system Rust installation.
 
@@ -141,6 +143,12 @@ revision recorded in `PROVENANCE.json`, published with each release, use its tar
 pinned Rust toolchain, the recorded native compiler/linker, the commit timestamp
 as `SOURCE_DATE_EPOCH`, and the release workflow's path-remapping and linker
 flags. Windows releases also use `clang-cl` and `/Brepro`.
+
+`release-toolchain.toml` pins the compiler used by release builds; it does not
+select a compiler for ordinary source builds. To select the recorded compiler
+explicitly with rustup, use `RUSTUP_TOOLCHAIN=<recorded version> ./build.sh` or
+`cargo +<recorded version> build --release --locked` with the other recorded
+build inputs.
 
 After reproducing those inputs, compare the extracted release binary with the
 local result:

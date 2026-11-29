@@ -4,6 +4,120 @@ Release versions identify the collector. The Blueprint schema version and the
 compression sample encoding are separate compatibility contracts; see
 [FORMAT.md](FORMAT.md) and [compression measurement](docs/COMPRESSION_MEASUREMENT.md).
 
+## 1.6.1
+
+### Capture and operator fixes
+
+- Deck generation checks that the PowerPoint path differs from the input or output Blueprint path before writing either file.
+- MySQL and SQL Server fallback captures emit `len_avg = 0` for unmeasured lengths. Declared column widths no longer appear as observed averages.
+- PostgreSQL grant scripts exit with an error if the collector password is empty or still set to the placeholder.
+- PostgreSQL removal defaults to the same schema scope as provisioning. For a selected scope, copy each tier’s comma-separated schema list into the revoke script. Additional privileges such as UPDATE block removal and roll back the transaction.
+- Builds from unpacked source archives report the origin revision and an unknown working-tree state.
+- The audit records the supplied compiler version or `rustc-unspecified` when the build supplied none.
+
+### Building from source
+
+- Build release binaries with Rust 1.99.1 and record the exact compiler in
+  release provenance. Ordinary source builds accept an installed compiler at
+  or above the `Cargo.toml` minimum, without downloading the release compiler.
+
+### PostgreSQL type evidence
+
+- Correct the portable `type` for PostgreSQL `timestamp(n) with time zone`
+  columns from `timestamp` to `timestamptz`, matching the existing mapping
+  for plain `timestamptz` declarations. Comparisons with 1.6.0 Blueprints
+  will show this type change.
+- Keep site-defined PostgreSQL type names private even when a type was created
+  in `pg_catalog`; native declarations require evidence of built-in origin.
+- Preserve sanitizer-safe PostgreSQL catalogue declarations for built-in base,
+  range and multirange types, and for approved `citext`, `vector`, `halfvec`,
+  `sparsevec`, `hstore`, `geometry` and `geography` extension types. Schema
+  prefixes are removed
+  before the declaration is written. Canonical declarations containing quoted
+  identifiers, including PostgreSQL's built-in `"char"`, remain omitted.
+- Keep site-defined domains, enums, composites, other extensions and other
+  user-defined type names out of the Blueprint. If the optional type-origin
+  query cannot complete, the affected new declarations are omitted without
+  withdrawing the table or column inventory. One unreadable optional row omits
+  only that row's fact and leaves other readable facts available. The mandatory
+  column catalogue still supplies built-in time and timestamp declarations.
+- Add PostgreSQL time and timestamp declarations, preserving declared
+  precision and time-zone identity without retaining source identifiers.
+- Record PostgreSQL structural column facts: `type_kind` for array, domain,
+  composite, range and enum columns, the exact enum `member_count`, and
+  `domain_has_check`, which includes CHECK constraints inherited from base
+  domains. Type names and enum labels are never written. If this optional
+  query cannot complete, only these facts are omitted.
+
+### SQL Server source environment
+
+- Request the optional SQL Server operating-system capacity evidence for every
+  artifact-detail mode other than `none`: `summary`, `graph`, and `analyzed`.
+  With `--artifact-detail none`, capacity remains not requested. An unavailable
+  DMV still degrades only the source-environment refinement.
+
+### Operator and deck wording
+
+- Use stable, identifier-free reason tokens for Oracle preview failures instead
+  of implementation-specific diagnostic names. Simplify Oracle warnings, CLI
+  help, deck metadata and the trust slide so they describe operator-visible
+  behaviour rather than internal implementation types or methods.
+- Keep a completed Blueprint when its optional PowerPoint deck cannot be
+  written. The command reports `DBP1506W` and exits successfully.
+- Warn with `DBP1431W` when required catalogue data omits one or more selected
+  Oracle owners while retaining every readable owner.
+
+### Security and dependencies
+
+- Refresh the Arrow, Parquet, TLS, asynchronous runtime and compression
+  dependency stacks to current compatible releases, with matching
+  third-party notices and licence files. Remove the unmaintained
+  `rustls-pemfile` dependency by using the maintained PEM support in
+  `rustls-pki-types`; advisory checks retain only documented exceptions for
+  dependencies that have no patched release.
+- Make MySQL `verify-ca` classify rustls certificate-name failures by their
+  typed error. It verifies the supplied CA chain without requiring a matching
+  hostname, while every other certificate failure remains fatal.
+- Accept SQL Server CA files containing a PEM certificate bundle or one DER
+  certificate. A leading UTF-8 byte-order mark is ignored for files written by
+  older Windows PowerShell versions.
+- Accept PostgreSQL and MySQL CA files that start with a UTF-8 byte-order
+  mark, as SQL Server already did.
+
+### Shared Blueprint core
+
+- The shared Blueprint core library, which reads and validates Blueprint
+  files, received internal corrections. Blueprint output from the CLI is
+  unchanged by them.
+
+### Oracle preview capture pack
+
+- The Oracle Basic DBA capture scripts changed in this release, so their
+  recorded script digest changed. Use the capture pack shipped with 1.6.1. A
+  spool captured with an earlier pack is refused with `DBP1505E` and must be
+  captured again.
+
+### Deck
+
+- Refresh the title slide with the DBWarp Blueprint lockup, the Blueprint Sky
+  accent and the DBWarp logo at the lower right. Other slides retain the
+  existing company palette.
+- Carry the DBWarp Blueprint footer lockup in every content-slide footer, at
+  the size of the previous wordmark.
+
+### Terminal
+
+- The terminal logo is now the DBWarp Blueprint lockup, chosen by width: one
+  line from 90 columns, DBWarp over Blueprint from 48 columns, and the name as
+  plain text in narrower terminals. The width is read from the console on
+  Windows as well as on Linux and macOS.
+- `--help` and `--version` print the logo only when their output goes to a
+  terminal, so piped or captured output is text only. `--banner` always draws
+  it.
+- The sampled `half`, `blocks` and `braille` renderings of the DBWarp logo are
+  retired. `--banner-mode` still accepts those values, and every value draws
+  the DBWarp Blueprint lockup.
+
 ## 1.6.0
 
 ### Blueprint schema v7

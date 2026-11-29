@@ -48,10 +48,7 @@ Los valores predeterminados de confianza dependen del motor:
 - PostgreSQL y MySQL utilizan los certificados raíz de Mozilla integrados en
   el binario cuando se omite `--tls-ca`. Un paquete PEM proporcionado sustituye
   esas raíces.
-- SQL Server utiliza el almacén de confianza del sistema operativo cuando se
-  omite `--tls-ca`. Un archivo `.pem` o `.crt` proporcionado debe contener
-  exactamente un certificado de CA y sustituye las raíces del sistema
-  operativo.
+- SQL Server utiliza el almacén de confianza del sistema operativo cuando `--tls-ca` se omite. Un paquete PEM con extensión `.pem` o `.crt`, o un único certificado `.der`, reemplaza las raíces del sistema operativo. Una marca de orden de bytes UTF-8 inicial se ignora en los archivos PEM.
 
 El controlador de SQL Server valida el nombre de host de la conexión tanto con
 `verify-ca` como con `verify-full`; para este motor, `verify-ca` no es

@@ -60,7 +60,7 @@ def fixture_files() -> dict[str, tuple[bytes, int]]:
         "repository": "DBWarp/dbwarp-blueprint",
         "source_revision": REVISION,
         "source_ref": "refs/tags/v1.4.0",
-        "rust_toolchain": "1.94.0",
+        "rust_toolchain": "1.99.1",
         "target": "x86_64-unknown-linux-gnu",
         "features": ["integrated-auth-gssapi"],
         "cargo_lock": "locked",
@@ -123,7 +123,7 @@ def source_fixture_files() -> dict[str, tuple[bytes, int]]:
         "repository": "DBWarp/dbwarp-blueprint",
         "source_revision": REVISION,
         "source_ref": "refs/tags/v1.4.0",
-        "rust_toolchain": "1.94.0",
+        "rust_toolchain": "1.99.1",
         "target": "source",
         "features": [],
         "cargo_lock": "locked",
@@ -189,8 +189,8 @@ def source_fixture_files() -> dict[str, tuple[bytes, int]]:
             "SBOM.cdx.json": (json_bytes(sbom), 0o644),
             "build.sh": (b"#!/usr/bin/env bash\n", 0o755),
             "blueprint_format.py": (b"#!/usr/bin/env python3\n", 0o755),
-            "rust-toolchain.toml": (
-                b"[toolchain]\nchannel = \"1.94.0\"\n",
+            "release-toolchain.toml": (
+                b"[toolchain]\nchannel = \"1.99.1\"\n",
                 0o644,
             ),
             "verify.sh": (b"#!/usr/bin/env bash\n", 0o755),
@@ -316,7 +316,10 @@ class ReleaseArchiveTests(unittest.TestCase):
                 self.assertIn(f"missing required archive member: {name}", failures)
 
     def test_readme_logo_images_are_required(self) -> None:
-        for name in (".github/assets/dbwarp-logo-dark.png", ".github/assets/dbwarp-logo-light.png"):
+        for name in (
+            ".github/assets/dbwarp-blueprint-lockup-dark.png",
+            ".github/assets/dbwarp-blueprint-lockup-light.png",
+        ):
             with self.subTest(name=name):
                 self.assertIn(name, check_release_archive.COMMON_REQUIRED)
                 files = fixture_files()
@@ -497,6 +500,14 @@ class ReleaseArchiveTests(unittest.TestCase):
         self.assertEqual(
             check_release_archive.validate_archive(path, "source", REVISION), []
         )
+
+    def test_source_release_pin_must_match_recorded_compiler(self) -> None:
+        files = source_fixture_files()
+        files["release-toolchain.toml"] = (b'[toolchain]\nchannel = "1.98.0"\n', 0o644)
+        path = self.root / "source-wrong-compiler.tar.gz"
+        write_tar(path, files, top=SOURCE_TOP)
+        failures = check_release_archive.validate_archive(path, "source", REVISION)
+        self.assertIn("release-toolchain.toml does not match PROVENANCE.json", failures)
 
     def test_rejects_source_sbom_that_omits_locked_packages(self) -> None:
         files = source_fixture_files()

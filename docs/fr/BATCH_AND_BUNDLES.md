@@ -13,7 +13,7 @@ Utilisez un seul `blueprint.toml` lorsque vous partagez une seule base de donné
 Une exécution par lot écrit un répertoire :
 
 ```text
-customer-blueprint-bundle/
+blueprint-bundle/
   bundle.toml
   blueprints/
     erp_pg.blueprint.toml
@@ -31,8 +31,8 @@ Pour partager un ensemble de fichiers sous forme d'un seul fichier, compressez l
 
 ```bash
 dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 La forme empaquetée intègre chaque Blueprint enfant sous l'entrée de sa source. Elle conserve les identifiants de source, les tags, les identifiants de groupe de jeux de données et les métadonnées de chemin d'audit fournis par l'opérateur ; utilisez donc des valeurs de manifeste anonymes et inspectez le fichier empaqueté avant le transfert. Le répertoire de travail est plus facile à examiner, mais contient aussi des audits détaillés et tout fichier `errors.txt` ; ne le transférez pas intégralement par défaut.
@@ -150,8 +150,8 @@ Commencez par une simulation :
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -159,8 +159,8 @@ Exécutez le lot :
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -200,7 +200,7 @@ réussit.
 Lister les sources :
 
 ```bash
-dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 Les premières lignes indiquent `aggregation`, les `sources` physiques,
@@ -214,7 +214,7 @@ Lister un sous-ensemble de sources portant une balise :
 
 ```bash
 dbwarp-blueprint \
-  --bundle-list customer-blueprint-bundle/bundle.toml \
+  --bundle-list blueprint-bundle/bundle.toml \
   --select tag=erp
 ```
 
@@ -222,7 +222,7 @@ Extraire une source :
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -231,7 +231,7 @@ Extraire une table d'une source :
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```

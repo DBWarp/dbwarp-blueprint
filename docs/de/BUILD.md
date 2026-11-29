@@ -24,8 +24,7 @@ Alle anderen Beispiele verwenden `./dbwarp-blueprint`. Führen Sie nach einem
 Quell-Build entweder `target/release/dbwarp-blueprint` direkt aus oder kopieren
 Sie die Datei nach `./dbwarp-blueprint`, bevor Sie den Beispielen folgen.
 
-Wenn die festgeschriebene Rust-Toolchain noch nicht installiert ist und ein
-geprüfter Netzwerkzugriff zulässig ist, stimmen Sie ausdrücklich zu:
+Verwenden Sie einen installierten Rust-Compiler, dessen Version mindestens der Angabe `rust-version` in `Cargo.toml` entspricht (derzeit 1.94.0). Ein neuerer Compiler funktioniert, ohne den Release-Compiler herunterzuladen. Wenn kein geeigneter Compiler installiert ist und Netzwerkzugriff zulässig ist, stimmen Sie der Installation des Release-Compilers ausdrücklich zu:
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -35,17 +34,17 @@ ALLOW_NETWORK=1 ./build.sh
 
 `build.sh` ist absichtlich konservativ:
 
-- liest die festgeschriebene Rust-Version aus `rust-toolchain.toml`;
-- verwendet Ihr vorhandenes `rustc`, wenn es der festgeschriebenen Version entspricht;
+- liest die minimale Rust-Version von `Cargo.toml`.
+- verwendet Ihre installierte `rustc`-Version oder eine neuere sowie den vorhandenen Cargo-Cache.
 - verweigert das Herunterladen von Rust, sofern `ALLOW_NETWORK=1` nicht gesetzt ist;
 - fixiert die rustup-Bootstrap-Version und prüft vor der Verwendung den offiziellen SHA-256;
-- hält den Toolchain-Zustand unter `./build/`;
+- behält den Zustand jeder heruntergeladenen Toolchain unter `./build/`.
 - verwendet Cargo.lock für reproduzierbare Abhängigkeitsversionen;
 - erstellt standardmäßig mit `cargo build --release --locked`;
 - wechselt bei Ausführung aus einem gebündelten Quellcodepaket automatisch zu `--frozen --offline --locked`;
 - verweigert `DBWARP_BLUEPRINT_OFFLINE=1`, wenn `vendor-crates/` nicht vorhanden ist;
 - gibt den SHA256 der erzeugten Binärdatei aus;
-- versieht das Audit mit der exakten Quellrevision und dem Zustand des Arbeitsbaums.
+- zeichnet die Quellversion und den Git-Zustand des Arbeitsbereichs (dirty state) im Protokoll auf. Ein entpacktes Archiv enthält seine Ursprungsversion und meldet seinen Zustand als `unknown`.
 
 Es verwendet kein `sudo` und verändert Ihre systemweite Rust-Installation nicht.
 
@@ -142,6 +141,8 @@ cargo build --release --locked --features integrated-auth-gssapi
 ## Eine Release-Binärdatei reproduzieren
 
 `./build.sh` beweist, dass die überprüfte Quelle kompiliert; die Byte-Identität erfordert zusätzlich die vollständigen nativen Build-Eingaben der jeweiligen Version. Überprüfen Sie die genaue Quellversion, die in `PROVENANCE.json` dokumentiert ist und mit jeder Version veröffentlicht wird. Verwenden Sie die Zielplattform und die Liste der Funktionen, die festgelegte Rust-Toolchain, die aufgezeichneten nativen compiler/linker, den Commit-Zeitstempel als `SOURCE_DATE_EPOCH` sowie die Pfad-Remapping- und Linker-Flags des Versions-Workflows. Windows-Versionen verwenden außerdem `clang-cl` und `/Brepro`.
+
+`release-toolchain.toml` legt den Compiler fest, der für Release-Builds verwendet wird; er wählt keinen Compiler für normale Source-Builds aus. Um den aufgezeichneten Compiler explizit mit rustup auszuwählen, verwenden Sie `RUSTUP_TOOLCHAIN=<recorded version> ./build.sh` oder `cargo +<recorded version> build --release --locked` zusammen mit den anderen aufgezeichneten Build-Eingaben.
 
 Vergleichen Sie nach der Reproduktion dieser Eingaben die extrahierte
 Release-Binärdatei mit dem lokalen Ergebnis:

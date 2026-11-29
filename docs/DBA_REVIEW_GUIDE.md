@@ -40,6 +40,18 @@ It reads:
 - approximate row counts;
 - table and index sizes;
 - column type families, nullability, and rounded length statistics where available;
+- sanitized native type declarations where supported. PostgreSQL records
+  sanitizer-safe built-in and approved extension declarations without schema
+  prefixes, but never writes site-defined domain, enum, composite or other
+  user-defined type names. If the optional type-origin query cannot complete,
+  those declarations are omitted without removing the table or column
+  inventory;
+- PostgreSQL structural column facts, without type names or enum labels:
+  `type_kind` (`array`, `domain`, `composite`, `range`, or `enum`), the exact
+  positive enum `member_count` (members are counted without selecting or
+  retaining their labels), and `domain_has_check`, which records whether a
+  domain, or a base domain it inherits from, has a CHECK constraint. If the
+  optional structural-type query fails, only these facts are omitted;
 - index type, uniqueness, and anonymized column ordinals;
 - foreign-key graph shape where available;
 - best-effort coarse source-capacity bands returned by the database endpoint;
@@ -57,12 +69,13 @@ host or presents that workstation as the database server.
 
 PostgreSQL and MySQL expose a database buffer setting under the normal minimum
 grants, so memory is partial evidence with basis `database-buffer-cache` and
-CPU remains unknown. SQL Server requests source-environment capacity only with
-`--artifact-detail graph` or `analyzed`, the enhanced-tier modes. The basic and
-standard modes do not issue an operating-system capacity query and record the
-capacity bands as `not-requested`. The enhanced script grants the required
-server-wide `VIEW SERVER STATE` (2019) or `VIEW SERVER PERFORMANCE STATE`
-(2022/2025) in a separate batch that a DBA can remove. If an enhanced capture
+CPU remains unknown. SQL Server requests source-environment capacity with
+`--artifact-detail summary`, `graph` or `analyzed`. With
+`--artifact-detail none`, it does not issue an operating-system capacity query
+and records the capacity bands as `not-requested`. The enhanced grant script
+provides the required server-wide `VIEW SERVER STATE` (2019) or
+`VIEW SERVER PERFORMANCE STATE` (2022/2025) in a separate batch that a DBA can
+remove. The lower grant tiers intentionally omit that permission. If a capture
 cannot read the DMV, capture continues and records the catalog as unreadable
 rather than borrowing local-machine values or inventing capacity.
 

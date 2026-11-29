@@ -1,6 +1,6 @@
 # Third-party notices
 
-This release's all-feature Cargo graph contains 370 packages: 2 first-party DBWarp crates and 368 third-party crates. Every third-party name, version, declared licence, and copied notice file is recorded in `third-party-licenses/MANIFEST.json`. The complete copied texts are distributed in `third-party-licenses/crates/`.
+This release's all-feature Cargo graph contains 369 packages: 2 first-party DBWarp crates and 367 third-party crates. Every third-party name, version, declared licence, and copied notice file is recorded in `third-party-licenses/MANIFEST.json`. The complete copied texts are distributed in `third-party-licenses/crates/`.
 
 ## Required and modified components
 
@@ -50,13 +50,13 @@ Generated PowerPoint decks embed DM Sans static font faces. Copyright 2014 The D
 | `anstyle-wincon` | `3.0.11` | `MIT OR Apache-2.0` |
 | `anyhow` | `1.0.103` | `MIT OR Apache-2.0` |
 | `apache-avro` | `0.21.0` | `Apache-2.0` |
-| `arrow-array` | `60.0.0` | `Apache-2.0 AND MIT` |
-| `arrow-buffer` | `60.0.0` | `Apache-2.0` |
-| `arrow-cmp` | `60.0.0` | `Apache-2.0` |
-| `arrow-data` | `60.0.0` | `Apache-2.0` |
-| `arrow-ipc` | `60.0.0` | `Apache-2.0` |
-| `arrow-schema` | `60.0.0` | `Apache-2.0` |
-| `arrow-select` | `60.0.0` | `Apache-2.0` |
+| `arrow-array` | `60.2.0` | `Apache-2.0 AND MIT` |
+| `arrow-buffer` | `60.2.0` | `Apache-2.0` |
+| `arrow-cmp` | `60.2.0` | `Apache-2.0` |
+| `arrow-data` | `60.2.0` | `Apache-2.0` |
+| `arrow-ipc` | `60.2.0` | `Apache-2.0` |
+| `arrow-schema` | `60.2.0` | `Apache-2.0` |
+| `arrow-select` | `60.2.0` | `Apache-2.0` |
 | `async-trait` | `0.1.89` | `MIT OR Apache-2.0` |
 | `asynchronous-codec` | `0.7.0` | `MIT` |
 | `autocfg` | `1.5.0` | `Apache-2.0 OR MIT` |
@@ -114,7 +114,7 @@ Generated PowerPoint decks embed DM Sans static font faces. Copyright 2014 The D
 | `crunchy` | `0.2.4` | `MIT` |
 | `crypto-common` | `0.1.7` | `MIT OR Apache-2.0` |
 | `crypto-common` | `0.2.1` | `MIT OR Apache-2.0` |
-| `ctutils` | `0.4.2` | `Apache-2.0 OR MIT` |
+| `ctutils` | `0.4.4` | `Apache-2.0 OR MIT` |
 | `darling` | `0.23.0` | `MIT` |
 | `darling_core` | `0.23.0` | `MIT` |
 | `darling_macro` | `0.23.0` | `MIT` |
@@ -136,7 +136,7 @@ Generated PowerPoint decks embed DM Sans static font faces. Copyright 2014 The D
 | `flate2` | `1.1.9` | `MIT OR Apache-2.0` |
 | `foldhash` | `0.1.5` | `Zlib` |
 | `foldhash` | `0.2.0` | `Zlib` |
-| `form_urlencoded` | `1.2.2` | `MIT OR Apache-2.0` |
+| `form_urlencoded` | `1.2.3` | `MIT OR Apache-2.0` |
 | `fs_extra` | `1.3.0` | `MIT` |
 | `futures-channel` | `0.3.32` | `MIT OR Apache-2.0` |
 | `futures-core` | `0.3.32` | `MIT OR Apache-2.0` |
@@ -188,7 +188,7 @@ Generated PowerPoint decks embed DM Sans static font faces. Copyright 2014 The D
 | `libm` | `0.2.16` | `MIT` |
 | `libmimalloc-sys` | `0.1.49` | `MIT` |
 | `libredox` | `0.1.16` | `MIT` |
-| `libz-sys` | `1.1.28` | `MIT OR Apache-2.0` |
+| `libz-sys` | `1.1.33` | `MIT OR Apache-2.0` |
 | `litemap` | `0.8.2` | `Unicode-3.0` |
 | `lock_api` | `0.4.14` | `MIT OR Apache-2.0` |
 | `log` | `0.4.29` | `MIT OR Apache-2.0` |
@@ -216,7 +216,7 @@ Generated PowerPoint decks embed DM Sans static font faces. Copyright 2014 The D
 | `openssl-probe` | `0.2.1` | `MIT OR Apache-2.0` |
 | `parking_lot` | `0.12.5` | `MIT OR Apache-2.0` |
 | `parking_lot_core` | `0.9.12` | `MIT OR Apache-2.0` |
-| `parquet` | `60.0.0` | `Apache-2.0` |
+| `parquet` | `60.2.0` | `Apache-2.0` |
 | `pem` | `3.0.6` | `MIT` |
 | `percent-encoding` | `2.3.2` | `MIT OR Apache-2.0` |
 | `phf` | `0.13.1` | `MIT` |
@@ -254,11 +254,10 @@ Generated PowerPoint decks embed DM Sans static font faces. Copyright 2014 The D
 | `rtoolbox` | `0.0.5` | `Apache-2.0` |
 | `rustc-hash` | `2.1.2` | `Apache-2.0 OR MIT` |
 | `rustc_version` | `0.4.1` | `MIT OR Apache-2.0` |
-| `rustls` | `0.23.45` | `Apache-2.0 OR ISC OR MIT` |
+| `rustls` | `0.23.46` | `Apache-2.0 OR ISC OR MIT` |
 | `rustls-native-certs` | `0.8.4` | `Apache-2.0 OR ISC OR MIT` |
-| `rustls-pemfile` | `2.2.0` | `Apache-2.0 OR ISC OR MIT` |
 | `rustls-pki-types` | `1.14.1` | `MIT OR Apache-2.0` |
-| `rustls-webpki` | `0.103.15` | `ISC` |
+| `rustls-webpki` | `0.103.16` | `ISC` |
 | `rustversion` | `1.0.22` | `MIT OR Apache-2.0` |
 | `saturating` | `0.1.0` | `MIT` |
 | `schannel` | `0.1.29` | `MIT` |
@@ -309,7 +308,7 @@ Generated PowerPoint decks embed DM Sans static font faces. Copyright 2014 The D
 | `tinyvec_macros` | `0.1.1` | `MIT OR Apache-2.0 OR Zlib` |
 | `tls_codec` | `0.4.2` | `Apache-2.0 OR MIT` |
 | `tls_codec_derive` | `0.4.2` | `Apache-2.0 OR MIT` |
-| `tokio` | `1.52.1` | `MIT` |
+| `tokio` | `1.53.3` | `MIT` |
 | `tokio-macros` | `2.7.0` | `MIT` |
 | `tokio-postgres` | `0.7.18` | `MIT OR Apache-2.0` |
 | `tokio-postgres-rustls` | `0.13.0` | `MIT` |
@@ -331,7 +330,7 @@ Generated PowerPoint decks embed DM Sans static font faces. Copyright 2014 The D
 | `unicode-properties` | `0.1.4` | `MIT/Apache-2.0` |
 | `unicode-xid` | `0.2.6` | `MIT OR Apache-2.0` |
 | `untrusted` | `0.9.0` | `ISC` |
-| `url` | `2.5.8` | `MIT OR Apache-2.0` |
+| `url` | `2.5.9` | `MIT OR Apache-2.0` |
 | `utf8_iter` | `1.0.4` | `Apache-2.0 OR MIT` |
 | `utf8parse` | `0.2.2` | `Apache-2.0 OR MIT` |
 | `uuid` | `1.23.1` | `Apache-2.0 OR MIT` |
@@ -352,7 +351,7 @@ Generated PowerPoint decks embed DM Sans static font faces. Copyright 2014 The D
 | `web-sys` | `0.3.95` | `MIT OR Apache-2.0` |
 | `webpki` | `0.22.4` | `NOASSERTION` |
 | `webpki-roots` | `0.26.11` | `CDLA-Permissive-2.0` |
-| `webpki-roots` | `1.0.7` | `CDLA-Permissive-2.0` |
+| `webpki-roots` | `1.0.10` | `CDLA-Permissive-2.0` |
 | `whoami` | `2.1.1` | `Apache-2.0 OR BSL-1.0 OR MIT` |
 | `winapi` | `0.3.9` | `MIT/Apache-2.0` |
 | `winapi-i686-pc-windows-gnu` | `0.4.0` | `MIT/Apache-2.0` |
@@ -399,8 +398,8 @@ Generated PowerPoint decks embed DM Sans static font faces. Copyright 2014 The D
 | `zerovec-derive` | `0.11.3` | `Unicode-3.0` |
 | `zlib-rs` | `0.6.5` | `Zlib` |
 | `zmij` | `1.0.21` | `MIT` |
-| `zstd` | `0.13.3` | `MIT` |
-| `zstd` | `0.14.0` | `BSD-3-Clause` |
-| `zstd-safe` | `7.2.4` | `MIT OR Apache-2.0` |
-| `zstd-safe` | `8.0.0` | `BSD-3-Clause` |
-| `zstd-sys` | `2.1.0+zstd.1.5.7` | `BSD-3-Clause` |
+| `zstd` | `0.13.4` | `BSD-3-Clause` |
+| `zstd` | `0.14.3` | `BSD-3-Clause` |
+| `zstd-safe` | `7.4.1` | `BSD-3-Clause` |
+| `zstd-safe` | `8.3.0` | `BSD-3-Clause` |
+| `zstd-sys` | `2.1.3+zstd.1.5.7` | `BSD-3-Clause AND BSD-2-Clause` |

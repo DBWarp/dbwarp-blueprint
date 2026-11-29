@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-logo-dark.png">
-    <img src="../../.github/assets/dbwarp-logo-light.png" alt="DBWarp" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/dbwarp-blueprint-lockup-dark.png">
+    <img src="../../.github/assets/dbwarp-blueprint-lockup-light.png" alt="DBWarp Blueprint" width="420">
   </picture>
 </p>
 
@@ -43,6 +43,8 @@ Die Entfernung ist besonders wichtig. Je weiter Ihre Daten übertragen werden m�
 Führen Sie `dbwarp-blueprint` in Ihrer eigenen Umgebung aus, um eine begrenzte, anonymisierte und überprüfbare `blueprint.toml`-Datei zu erstellen, die DBWarp für die Dimensionierung und Planung der Migration verwenden kann, ohne Zugriff auf die Datenbank, Dumps, Schemanamen oder Zeilendaten zu benötigen.
 
 Das Werkzeug verbindet sich mit PostgreSQL, MySQL oder SQL Server, liest Katalogmetadaten, misst optional die lokale Komprimierung anhand einer begrenzten Zeilenstichprobe und schreibt TOML als Klartext. Es kann einen Blueprint auch offline aus lokalen Parquet- oder Avro-Dateien ableiten, wenn die Eingabe bereits als strukturierte Datendatei und nicht als Live-Datenbank vorliegt. Sie können die Ausgabe öffnen, jede Zeile prüfen und selbst entscheiden, ob Sie sie weitergeben.
+
+Die Katalogerfassung für Oracle Basic wird als Vorschau unterstützt: Ein DBA führt das [Erfassungspaket](../../sql/capture/README.md) auf dem Datenbankhost aus, und der Spool wird offline konvertiert. Die erforderlichen Datenbankberechtigungen sind in [ORACLE_PREVIEW.md](../../sql/grants/ORACLE_PREVIEW.md) beschrieben.
 
 Optional schreibt `--deck blueprint.pptx` zusätzlich eine PowerPoint-Zusammenfassung desselben anonymisierten Blueprints. Die Präsentation kann während eines Live-Datenbanklaufs oder später aus einer geprüften TOML-Datei mit `--from-toml blueprint.toml --deck blueprint.pptx` geschrieben werden. Der Präsentationsersteller ist in die Rust-Binärdatei integriert und stellt keine Netzwerkverbindung her.
 
@@ -250,25 +252,25 @@ Für mehrere Datenbanken, mehrere tables/datasets oder eine Überprüfung eines 
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
 Das Arbeitsverzeichnis enthält `bundle.toml`, untergeordnete Blueprint-Dateien pro Quelle und zugriffsgeschützte Auditprotokolle pro Quelle. Übertragen Sie standardmäßig nicht das gesamte Arbeitsverzeichnis. Sie können es auflisten, extrahieren oder ein separat geprüftes, gepacktes Blueprint-Bundle erstellen:
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
-./dbwarp-blueprint --bundle-extract customer-blueprint-bundle/bundle.toml \
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 --out table-042.blueprint.toml
-./dbwarp-blueprint --bundle-pack customer-blueprint-bundle --out customer-blueprint-bundle.packed.toml
+./dbwarp-blueprint --bundle-pack blueprint-bundle --out blueprint-bundle.packed.toml
 ```
 
 Siehe [`docs/BATCH_AND_BUNDLES.md`](BATCH_AND_BUNDLES.md) zur Manifestsyntax, zu Datensatzmodi für strukturierte Dateien und zu Selektorregeln.

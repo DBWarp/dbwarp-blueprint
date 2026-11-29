@@ -49,8 +49,7 @@ SELECT JSON_OBJECT(
           'attnum',     c.ORDINAL_POSITION,
           'name',       c.COLUMN_NAME,
           'type',       c.COLUMN_TYPE,
-          'not_null',   IF(c.IS_NULLABLE = 'NO', TRUE, FALSE),
-          'avg_width',  COALESCE(c.CHARACTER_OCTET_LENGTH, 0)
+          'not_null',   IF(c.IS_NULLABLE = 'NO', TRUE, FALSE)
         ))
         FROM information_schema.COLUMNS c
         WHERE c.TABLE_SCHEMA = t.TABLE_SCHEMA AND c.TABLE_NAME = t.TABLE_NAME

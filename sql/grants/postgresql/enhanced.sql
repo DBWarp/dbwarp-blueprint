@@ -20,7 +20,8 @@
 -- pg_get_functiondef, pg_get_triggerdef, pg_get_ruledef, pg_get_constraintdef,
 -- pg_get_expr) is readable by PUBLIC. A CONNECT-only role can read all of
 -- them; only row samples and pg_stats need the grants below.
--- --artifact-detail summary/graph/analyzed all require --yes.
+-- --artifact-detail graph and analyzed require --yes; summary does not, though
+-- a non-interactive run still needs --yes to answer the pre-flight prompt.
 --
 -- Adds to BASIC (same as STANDARD): USAGE on the in-scope schemas and SELECT, so
 -- pg_stats rows become visible (observed widths) and the bounded samples run:
@@ -73,10 +74,9 @@
 
 \set ON_ERROR_STOP on
 SELECT current_database() AS database \gset
-SELECT :'password' = 'CHANGE-ME' AS password_unchanged \gset
+SELECT :'password' IN ('', 'CHANGE-ME') AS password_unchanged \gset
 \if :password_unchanged
-  \echo 'ERROR: edit the password line at the top of this file before running it.'
-  \quit
+  DO $$ BEGIN RAISE EXCEPTION 'Set the collector password before running this script'; END $$;
 \endif
 
 SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'role') AS role_missing \gset

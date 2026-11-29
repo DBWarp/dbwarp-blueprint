@@ -134,7 +134,7 @@ pub struct ArtifactInventory {
     pub inventory_complete: bool,
     #[serde(default)]
     pub dependencies_complete: bool,
-    /// True only when the provider has qualified every applicable requirement
+    /// True only when the engine reader has established every applicable requirement
     /// source, the selected assessment population is complete, and every
     /// emitted artifact is complete or not applicable. Absence is conservative
     /// and therefore means false; an empty requirement list is not itself

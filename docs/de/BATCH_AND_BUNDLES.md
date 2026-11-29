@@ -13,7 +13,7 @@ Verwenden Sie ein einzelnes `blueprint.toml`, wenn Sie eine Datenbank, einen Tab
 Ein Batch-Lauf schreibt ein Verzeichnis:
 
 ```text
-customer-blueprint-bundle/
+blueprint-bundle/
   bundle.toml
   blueprints/
     erp_pg.blueprint.toml
@@ -31,8 +31,8 @@ Um ein Bundle als eine Datei zu teilen, packen Sie das Verzeichnis in eine einzi
 
 ```bash
 dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 Die gepackte Form bettet jeden untergeordneten Blueprint unter seinem Quelleneintrag ein. Sie behält die vom Bediener angegebenen Quell-IDs, Tags, Datensatzgruppen-IDs und Auditpfad-Metadaten bei; verwenden Sie daher anonyme Manifestwerte und prüfen Sie die gepackte Datei vor der Übertragung. Das Arbeitsverzeichnis lässt sich leichter prüfen, enthält aber auch detaillierte Auditprotokolle und gegebenenfalls `errors.txt`; übertragen Sie es standardmäßig nicht vollständig.
@@ -151,8 +151,8 @@ Führen Sie zuerst einen Probelauf aus:
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -160,8 +160,8 @@ Führen Sie den Batch aus:
 
 ```bash
 dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -199,7 +199,7 @@ Prüfung erfolgreich ist.
 Quellen auflisten:
 
 ```bash
-dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 Die ersten Zeilen melden `aggregation`, physische `sources`,
@@ -213,7 +213,7 @@ Eine mit einem Tag gekennzeichnete Teilmenge der Quellen auflisten:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-list customer-blueprint-bundle/bundle.toml \
+  --bundle-list blueprint-bundle/bundle.toml \
   --select tag=erp
 ```
 
@@ -221,7 +221,7 @@ Eine Quelle extrahieren:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -230,7 +230,7 @@ Eine Tabelle aus einer Quelle extrahieren:
 
 ```bash
 dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```

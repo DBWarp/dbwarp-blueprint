@@ -21,10 +21,7 @@ kanoniczne polecenia, wartości, identyfikatory i schematy danych wyjściowych:
   --out pg-appdb.blueprint.toml --yes
 ```
 
-Dla uruchomień bez nadzoru ustaw `DBWARP_BLUEPRINT_LANG=fr` albo standardowe
-ustawienia regionalne procesu. Jawne `--lang` zawsze ma pierwszeństwo. Kody DBP
-i niskopoziomowe szczegóły sterownika pozostają kanoniczne, dzięki czemu
-zlokalizowany błąd można wyszukać i przekazać pomocy technicznej.
+Dla uruchomień bez nadzoru, ustaw `DBWARP_BLUEPRINT_LANG=fr` lub standardowe ustawienia regionalne procesu. Jawnie ustawiony `--lang` zawsze ma pierwszeństwo. Kody DBP i szczegóły sterowników niskiego poziomu pozostają niezmienione, aby lokalny błąd mógł być wyszukany i cytowany w raporcie problemu (patrz [SUPPORT.md](SUPPORT.md)).
 
 ## Przepis: PostgreSQL z wewnętrznym CA
 
@@ -80,8 +77,8 @@ W bazach danych zawierających tysiące tabel, w razie potrzeby, zwiększ warto�
 ```
 
 Tryby TLS SQL Server weryfikujące certyfikat używają magazynu zaufania systemu
-operacyjnego, gdy pominięto `--tls-ca`. Dostarczony plik `.pem` lub `.crt` musi
-zawierać dokładnie jeden certyfikat CA i zastępuje te korzenie. Zarówno
+operacyjnego, gdy pominięto `--tls-ca`. Dostarczony pakiet PEM `.pem` lub
+`.crt`, albo jeden certyfikat `.der`, zastępuje te certyfikaty główne. Zarówno
 `verify-ca`, jak i `verify-full` sprawdzają nazwę hosta połączenia.
 
 ## Przepis: token Entra ID dla SQL Server
@@ -107,9 +104,7 @@ az account get-access-token \
   --audit-log mssql-entra.audit.txt
 ```
 
-Azure SQL przedstawia certyfikat publicznego urzędu CA, dlatego ten przepis nie
-ustawia `--tls-ca` i używa magazynu zaufania systemu operacyjnego. Podany plik
-`--tls-ca` zastępuje ten magazyn jednym certyfikatem; zobacz [TLS](TLS.md).
+Azure SQL prezentuje certyfikat z publicznego CA, więc ta instrukcja pozostawia `--tls-ca` jako wartość domyślną i korzysta z repozytorium zaufanych certyfikatów systemu operacyjnego. Dostarczony plik `--tls-ca` zastępuje to repozytorium; zobacz [TLS](TLS.md).
 
 ## Przepis: przegląd bezpieczeństwa tylko katalogu
 
@@ -194,7 +189,7 @@ Jeżeli dane wyjściowe oznaczają wiele próbek jako obciążone lub brakujące
 
 Użyj manifestu wsadowego, gdy chcesz mieć jeden, sprawdzany pakiet dla kilku baz danych.
 
-`customer.batch.toml`:
+`sources.batch.toml`:
 
 ```toml
 [defaults]
@@ -231,8 +226,8 @@ Przebieg próbny:
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -240,8 +235,8 @@ Uruchomienie:
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -289,14 +284,14 @@ tags = ["lake", "events"]
 Po uruchomieniu wsadowym wyświetl źródła:
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 Wyodrębnij jedno źródło:
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -305,7 +300,7 @@ Wyodrębnij jedną tabelę z jednego źródła:
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```
@@ -318,8 +313,8 @@ Katalog roboczy zawiera podrzędne projekty (Blueprints) oraz audyty z ograniczo
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 Spakowany plik zachowuje identyfikatory źródeł, tagi, identyfikatory grup zestawów danych i metadane ścieżek audytu podane przez operatora. Użyj anonimowych wartości, sprawdź spakowany TOML i przekaż go wyłącznie zatwierdzonym kanałem.
@@ -330,7 +325,7 @@ Postępuj zgodnie z [instrukcjami dotyczącymi przeglądu i udostępniania](QUIC
 
 ```text
 blueprint-share/
-  customer-blueprint-bundle.packed.toml
+  blueprint-bundle.packed.toml
 ```
 
 ## Przepis: prezentacja offline ze sprawdzonego TOML

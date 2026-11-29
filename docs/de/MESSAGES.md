@@ -49,7 +49,7 @@ Der Code ist stabil und sprachneutral. Seine Zusammenfassung, Ursache und die vo
 | `DBP1006E` | Komprimierungsstichprobe für strukturierte Dateien ohne explizites `--yes` angefordert. |
 | `DBP1007E` | Es wurde ein expliziter Modus für die Längenprüfung angefordert, der von der verwendeten Engine nicht unterstützt wird. |
 | `DBP1008E` | `--preserve-exact-lengths` steht im Konflikt mit der strikten Einhaltung der Länge. |
-| `DBP1009E` | Exakte Treue der Stichprobenlänge ohne explizites `--yes` angefordert. |
+| `DBP1009E` | Exakte Stichprobenlängen können genauere Quellstatistiken offenlegen und erfordern ein ausdrückliches `--yes`. |
 | `DBP1010E` | Eingebetteter Lokalisierungskatalog ist unvollständig oder inkonsistent. |
 | `DBP1011E` | Befehlszeilenargumente sind ungültig. |
 | `DBP1012E` | Eine unterstützte Datenbankverbindungs-URI ist fehlerhaft. |
@@ -93,7 +93,7 @@ Der Code ist stabil und sprachneutral. Seine Zusammenfassung, Ursache und die vo
 | `DBP1410W` | Ein optionaler Artefaktkatalog war nicht verfügbar; die Vollständigkeit wird daher ausdrücklich reduziert. |
 | `DBP1411W` | Topologienachweise sind nicht verfügbar; Deployment und lokale Rolle bleiben unbekannt. |
 | `DBP1412W` | Ein verteiltes oder geshardetes Layout wurde erkannt, aber vollständige Aggregatgrößen waren nicht verfügbar. |
-| `DBP1413W` | Tabellen-, Zeilen- oder Byteabdeckung des Datensatzes ist unvollständig oder unbekannt. |
+| `DBP1413W` | Die Tabelleninventar-, Zeilenanzahl- oder Größenabdeckung des Datensatzes ist unvollständig oder unbekannt; die Summen dürfen nicht als vollständiger Datensatz behandelt werden. |
 | `DBP1414W` | Die Beziehung der Bundle-Quelle ist unbekannt; quellenübergreifende Berechnungen sind unsicher. |
 | `DBP1415W` | Deklarierte Replikate stimmen nicht überein; ein deterministischer Vertreter wurde ohne Mittelwertbildung beibehalten. |
 | `DBP1416W` | Eine Shard-Gruppe ist unvollständig und trägt keine Aggregatsummen bei. |
@@ -108,14 +108,16 @@ Der Code ist stabil und sprachneutral. Seine Zusammenfassung, Ursache und die vo
 | `DBP1425W` | SQL Server meldete einen aktiven Zeilensicherheitsfilter; die Tier-2-Stichprobe wurde bewusst übersprungen, statt eine gefilterte Teilmenge zu messen. |
 | `DBP1426E` | Die grundlegende Erfassung von Oracle ist während der Konfiguration, beim Start von SQL*Plus, bei der Auflösung des Besitzers, der Erfassung oder der Zuordnung fehlgeschlagen. |
 | `DBP1427W` | Die Herkunft der Oracle-SQL*Plus-Clientversion konnte nicht vollständig bestätigt werden; die Erfassung wurde mit einer ausdrücklichen Einschränkung fortgesetzt. |
-| `DBP1428W` | Oracle Basic wurde gestoppt, bevor jede der geplanten Katalogabfragen abgeschlossen war; die bereits gelesenen Tabellen, Spalten, Zeilen und Größen wurden beibehalten, und das Blueprint wurde als unvollständig markiert. |
-| `DBP1429W` | Oracle Basic behielt die grundlegenden Daten zu Tabellen, Spalten, Zeilen und Größe bei, während eine oder mehrere zusätzliche Katalogabfragen nicht verfügbar waren. |
+| `DBP1428W` | Oracle Basic wurde gestoppt, bevor alle geplanten Katalogabfragen abgeschlossen waren. Nur die Katalogdaten, die vor dem Stopp gelesen wurden, sind verfügbar; die benötigten Daten werden separat überprüft, bevor ein Blueprint geschrieben wird. |
+| `DBP1429W` | Eine oder mehrere optionale Oracle-Basic-Katalogabfragen waren nicht verfügbar. Dies allein verhindert nicht das Schreiben eines Blueprints; die erforderlichen Katalogdaten werden separat geprüft. |
 | `DBP1430W` | Oracle Basic hat sein Blueprint veröffentlicht, konnte aber die optionale Offline-Stream-Datei nicht schreiben. |
+| `DBP1431W` | Ein oder mehrere Oracle-Besitzer wurden ausgelassen, da die erforderlichen Katalogdaten für ihre Tabellen oder Spalten nicht verfügbar waren. Die Warnung gibt die Anzahl der ausgelassenen Besitzer an; die übrigen, lesbaren Besitzer verbleiben im Blueprint. |
 | `DBP1501E` | Erfassungsgrenze für strukturierte Dateien ist fehlgeschlagen. |
 | `DBP1502E` | Blueprint- oder Bundle-Ausgabe ist fehlgeschlagen. |
 | `DBP1503E` | Erzeugung der PowerPoint-Präsentation ist fehlgeschlagen. |
 | `DBP1504W` | Auditprotokoll konnte nicht geschrieben werden. |
 | `DBP1505E` | Der Oracle Basic Offline-Stream ist bei der Validierung von Dateiberechtigungen, Größenbeschränkungen, Prüfsummen, Abfragesätzen oder der Katalogstruktur fehlgeschlagen. |
+| `DBP1506W` | Der Blueprint wurde geschrieben, aber das optionale PowerPoint-Präsentation konnte nicht erstellt oder geschrieben werden. Die Warnmeldung nennt den Pfad der Präsentation und enthält den zugrunde liegenden Fehler. |
 | `DBP1601E` | Erfassung der Anmeldedaten ist fehlgeschlagen. |
 | `DBP1602E` | TLS-Konfiguration ist fehlgeschlagen. |
 | `DBP1603E` | Erfassung des Datenbankbenutzernamens ist fehlgeschlagen. |

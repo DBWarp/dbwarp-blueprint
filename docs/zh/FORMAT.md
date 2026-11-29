@@ -170,7 +170,7 @@ Oracle 将记录 `oracle-identity-columns` 和 `oracle-constraint-columns` 与�
 | `member_capacity_uniform` | 可选的 observed/attested 布尔值；省略表示未知。 |
 | `features` | 排序后的封闭事实，例如 `autoscaling`、`burstable`、`container-limits-visible`、`database-resource-governed`、`serverless` 或 `shared-host`。 |
 | `limitations` | 已排序的封闭溯源限制。`oracle-client-version-mismatch` 或 `oracle-client-version-unreadable` 表明 Oracle SQL*Plus 客户端版本无法得到完整证明。`oracle-client-version-below-tested-floor` 表明已证明的客户端版本早于 12.1，即此契约中编码的比较下限。目录捕获仍会继续，因为客户端横幅的溯源信息并不决定数据库结构。 |
-| 目录集合。 | 对尝试过的精确源环境目录进行排序且保持互不重叠，包括 SQL Server 版别分类，即使其可选的容量 DMV 无法读取。 |
+| 目录集合。 | 这些证据集合记录了实际尝试读取的源环境目录。各集合中的条目均已排序，集合之间没有重叠。每个采集层级都会记录 SQL Server 的产品版本类别（edition）。 在自管理版本中，除了 `none` 模式之外的每个 `--artifact-detail` 模式（包括默认的 `summary`）都会尝试读取用于查询容量的可选 DMV，并记录其结果：如果具有增强的权限，则可以读取；否则，如果缺少服务器状态权限，则无法读取，此时捕获过程将继续，但容量状态未知。 |
 
 未知的容量不等于零容量。 远程连接并不授权读取采集主机的CPU或内存，并将读取结果标记为服务器容量。
 
@@ -217,7 +217,7 @@ DBWarp Blueprint 1.6 不会写入这个代码块。
 
 | 字段 | 类型 | 精度 |
 |---|---|---|
-| `sample_count` | int | 精确（v1 中始终为 5） |
+| `sample_count` | int | 精确 ( PostgreSQL、MySQL 和 SQL Server 采集器始终采集 5 个样本)。 |
 | `connect_total_ms` | int | 从 TCP 连接开始到经过身份验证的会话就绪的总墙钟时间，以毫秒计。包括 TCP 握手 + TLS 握手（如适用）+ 身份验证质询/响应。舍入到最接近的毫秒。通常为 `query_rtt_ms_p50` 的 3–6 倍。 |
 | `query_rtt_ms_p50` | int | 5 个 `SELECT 1` 样本的单次往返延迟中位数，以毫秒计。舍入到最接近的毫秒。自然网络噪声下限（实践中 ≥ 1 ms）大于舍入粒度，因此既可消除任何低位隐蔽信道，又不会损失有用精度。低于毫秒的 LAN 值会归并为 0 或 1。 |
 | `query_rtt_ms_p95` | int | 5 个样本采用最邻近秩法计算的第 95 百分位数（即最慢的观测值），以毫秒为单位，并舍入到最接近的毫秒。请与 p50 结合使用，以识别短暂的延迟峰值；5 个样本仅供粗略判断，不能视为工作负载性能测试。 |
@@ -267,13 +267,13 @@ DBWarp Blueprint 1.6 不会写入这个代码块。
 | `has_default` | bool | Schema v6 可选目录观测。省略表示未知；显式 `false` 表示目录确认没有默认值。 |
 | `default_kind` | string | Schema v6 可选分类 `constant`、`function` 或 `expression`，仅在 `has_default = true` 时有效。绝不序列化默认值文本或字面量。 |
 | `default_on_null` | 布尔类型。 | V7 可选的源目录观察结果，适用于 Oracle `DEFAULT ON NULL`；仅在存在默认值时有效。 省略表示未观察到。 |
-| `type_kind` | string | Schema v6 可选封闭标记：`enum`、`set`、`domain`、`composite`、`array`、`range` 或 `alias`。基础类型或证据未知时省略。 |
-| `member_count` | int | Schema v6 精确的正结构成员数，仅 `enum` 和 `set` 必需；绝不序列化成员名。 |
-| `domain_has_check` | bool | Schema v6 可选 domain CHECK 观测，仅 `type_kind = "domain"` 时有效。 |
+| `type_kind` | string | Schema v6 可选封闭标记：`enum`、`set`、`domain`、`composite`、`array`、`range` 或 `alias`。基础类型或证据未知时省略。原生 PostgreSQL 采集器会输出 `array`、`domain`、`composite` 和 `range`，仅在 `member_count` 为正且精确时输出 `enum`；由于封闭词汇表中没有 multirange 标记，PostgreSQL multirange 仍会被省略。如果可选的结构类型查询失败或与必需的列读取结果不一致，这些事实会被省略，但不会撤回列清单或原生声明。 |
+| `member_count` | int | Schema v6 精确的正结构成员数，仅 `enum` 和 `set` 必需；绝不序列化成员名。PostgreSQL 会对枚举成员进行计数，而不选择或保留其标签。 |
+| `domain_has_check` | bool | Schema v6 可选 domain CHECK 观测，仅 `type_kind = "domain"` 时有效。PostgreSQL 在可选的 domain constraint 查询成功时会显式输出 `true` 或 `false`。 |
 | `hidden`, `invisible`, `masked`, `encrypted`, `sparse` | 布尔类型。 | 可选的目录观察。 `invisible` 与引擎创建的隐藏列不同。 省略表示未知；明确的 `false` 表示该目录证明该属性不存在。 |
 | `has_check` | bool | Schema v6 可选单列 CHECK 观测。每个显式 `true` 都包含在表的 `check_count` 中。 |
 | `null_fraction` | 浮点数。 | `0.0` 到 `1.0` 范围内的可选观察到的空值比例。当存在基数时，该比例是从该块的隐私保护的公开计数中推导出来的；否则，该比例是独立计算的。不会保留任何空值位图。 |
-| `native_type` | string | 可选的净化后引擎基础类型，例如 `varchar` 或 `longtext`；不含标识符、enum 成员、默认值或表达式。由原生 MySQL 和 SQL Server 采集器输出。 |
+| `native_type` | string | 可选的、经过清理的引擎声明，不包含任何站点自定义的标识符、枚举成员、默认值或表达式。规范类型的拼写可能与源 DDL 中使用的别名不同。此字段不声明数组的边界或维数。没有安全可用的声明时省略此字段。 |
 | `declared_max_chars` | int | 可选的声明字符容量。PostgreSQL `character`/`character varying` 目录值以及默认 balanced/exact MySQL 模式下都精确；仅对 MySQL 使用 `--length-fidelity strict` 时粗略舍入。 |
 | `declared_max_bytes` | int | 可选的声明字节容量。在默认 balanced/exact MySQL 模式下精确；仅使用 `--length-fidelity strict` 时粗略舍入。 |
 | `length_semantics` | 字符串。 | V7 可选的声明长度单位：`characters`、`bytes`、`not-applicable` 或 `unknown`。 这在不序列化声明的情况下，保留了 Oracle 的 CHAR 与 BYTE 语义。 |
@@ -342,7 +342,7 @@ Blueprint 文件中不会写入任何采样列值。
 
 ## `[tables.<id>.idxs.<iid>]`
 
-标识符为 `idx-N`，其中 `N` 是表中索引的 1-基于索引的序号，按照域名分隔的 HMAC-SHA256 哈希值对索引名称进行排序。Schema v7 要求每个表都包含一个连续的集合 `idx-1` 到 `idx-N`；零、前导零、空隙以及非十进制后缀都是无效的。
+标识符为 `idx-N`，其中 `N` 是索引在表内按索引名称的域分离 HMAC-SHA256 值排序后，以 1 为起点的序号。Schema v7 要求每个表都包含一个连续的集合 `idx-1` 到 `idx-N`；零、前导零、空隙以及非十进制后缀都是无效的。
 
 | 字段 | 类型 | 值 |
 |---|---|---|

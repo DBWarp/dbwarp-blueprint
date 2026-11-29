@@ -20,7 +20,7 @@
   --out pg-appdb.blueprint.toml --yes
 ```
 
-对于无人值守运行，请设置 `DBWARP_BLUEPRINT_LANG=fr` 或标准进程区域设置。显式的 `--lang` 始终优先。DBP 代码和底层驱动程序详细信息保持规范形式，因此可以搜索本地化故障并将其分享给支持人员。
+对于无人值守的运行，请设置 `DBWARP_BLUEPRINT_LANG=fr` 或一个标准的进程区域设置。 显式的 `--lang` 始终优先。 DBP 代码和低级驱动程序的详细信息保持不变，以便在问题报告中可以搜索和引用本地化失败（参见 [SUPPORT.md](SUPPORT.md)）。
 
 ## 方案：使用内部 CA 的 PostgreSQL
 
@@ -75,7 +75,9 @@
   --audit-log mssql-appdb.audit.txt
 ```
 
-SQL Server 的证书验证 TLS 模式在省略 `--tls-ca` 时使用操作系统信任存储区。提供的 `.pem` 或 `.crt` 文件必须只包含一个 CA 证书，并替换这些根证书。`verify-ca` 和 `verify-full` 都会验证连接主机名。
+SQL Server 的证书验证 TLS 模式在省略 `--tls-ca` 时使用操作系统信任存储区。提供的
+`.pem` 或 `.crt` PEM 捆绑包，或一个 `.der` 证书，会替换这些根证书。
+`verify-ca` 和 `verify-full` 都会验证连接主机名。
 
 ## 方案：SQL Server Entra ID 令牌
 
@@ -100,9 +102,7 @@ az account get-access-token \
   --audit-log mssql-entra.audit.txt
 ```
 
-Azure SQL 提供由公共 CA 签发的证书，因此本方案不设置 `--tls-ca`，而是使用操作
-系统信任存储区。提供的 `--tls-ca` 文件会用单个证书替换该存储区；请参见
-[TLS](TLS.md)。
+Azure SQL 呈现来自公共机构 CA 的证书，因此此配置方法不设置 `--tls-ca`，并使用操作系统信任存储。提供的 `--tls-ca` 文件将替换该存储；请参阅 [TLS](TLS.md)。
 
 ## 方案：仅目录安全审查
 
@@ -187,7 +187,7 @@ RTT 探测绝不会读取行数据；每个查询只返回常量整数 `1`。
 
 当您希望对多个数据库进行审查时，可以使用批处理清单。
 
-`customer.batch.toml`：
+`sources.batch.toml`：
 
 ```toml
 [defaults]
@@ -224,8 +224,8 @@ tags = ["warehouse"]
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -233,8 +233,8 @@ tags = ["warehouse"]
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -281,14 +281,14 @@ tags = ["lake", "events"]
 批处理运行后，列出源：
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 提取一个源：
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -297,7 +297,7 @@ tags = ["lake", "events"]
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```
@@ -310,8 +310,8 @@ tags = ["lake", "events"]
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 打包文件会保留运维人员提供的源 ID、标签、数据集组 ID 和审计路径元数据。请使用匿名值，检查打包后的 TOML，并且只通过批准的渠道传输。
@@ -322,7 +322,7 @@ tags = ["lake", "events"]
 
 ```text
 blueprint-share/
-  customer-blueprint-bundle.packed.toml
+  blueprint-bundle.packed.toml
 ```
 
 ## 方案：从已审阅 TOML 离线生成演示文稿

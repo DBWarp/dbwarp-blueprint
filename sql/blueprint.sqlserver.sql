@@ -86,8 +86,7 @@ SELECT (
                             WHEN 'datetimeoffset' THEN 'datetimeoffset(' + CAST(c.scale AS NVARCHAR(4)) + ')'
                             ELSE LOWER(ty.name)
                         END AS [type],
-                        IIF(c.is_nullable = 0, CAST(1 AS BIT), CAST(0 AS BIT)) AS [not_null],
-                        CAST(c.max_length AS INT)                              AS [avg_width]
+                        IIF(c.is_nullable = 0, CAST(1 AS BIT), CAST(0 AS BIT)) AS [not_null]
                     FROM sys.columns c
                     JOIN sys.types ty ON ty.user_type_id = c.user_type_id
                     WHERE c.object_id = b.oid

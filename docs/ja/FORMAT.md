@@ -175,7 +175,7 @@ Oracleでは、`oracle-identity-columns`と`oracle-constraint-columns`のレコ�
 | `member_capacity_uniform` | オプションの observed/attested ブール値。省略されている場合は、不明を意味します。 |
 | `features` | `autoscaling`、`burstable`、`container-limits-visible`、`database-resource-governed`、`serverless`、または`shared-host`のような、ソート済みのクローズドな機能事実。 |
 | `limitations` | ソート済みのクローズドなプロベナンス制限。`oracle-client-version-mismatch` または `oracle-client-version-unreadable` は、Oracle SQL*Plus クライアントのバージョンを完全に証明できなかったことを示します。`oracle-client-version-below-tested-floor` は、この契約でエンコードされた比較基準である 12.1 より古い、証明済みのクライアントを示します。クライアントバナーのプロベナンスはデータベース構造を決定しないため、カタログ取得は続行されます。 |
-| カタログセット | 試行された正確なソース環境カタログに関する、整理された、独立した証拠。SQL Serverのエディション分類も含まれます。ただし、オプションのキャパシティ DMVが読み取れない場合でも含めます。 |
+| カタログセット | ソース環境で読み取りを試みたカタログを記録した集合です。各集合の要素はソートされており、集合間で重複する要素はありません。SQL Server は、各レベルでエディションの分類を記録します。自己管理エディションでは、`none` 以外のすべての `--artifact-detail` モード（既定の `summary` を含む）が、容量情報を取得するためにオプションの DMV の読み取りを試行し、その結果を記録します。具体的には、拡張された権限で読み取り可能、またはサーバーの状態の権限なしで読み取り不可能であり、その場合、キャプチャは不明なキャパシティで継続されます。 |
 
 不明な容量はゼロ容量ではありません。リモート接続は、コレクターホストのCPUやメモリを読み取り、それをサーバー容量として再表示することを許可するものではありません。
 
@@ -225,7 +225,7 @@ DBWarp Blueprint 1.6 は、このブロックを書き込みません。
 
 | フィールド | 型 | 精度 |
 |---|---|---|
-| `sample_count` | int | exact（v1 では常に 5） |
+| `sample_count` | int | 正確な ( PostgreSQL、MySQL および SQL Server コレクターは常に 5 個のサンプルを取得します)。 |
 | `connect_total_ms` | int | TCP 接続開始から認証済みセッションの準備完了までの総 wall-clock（ミリ秒）。TCP handshake + TLS handshake（該当する場合）+ auth challenge/response を含みます。最も近い ms に丸められます。通常は `query_rtt_ms_p50` の 3–6 倍です。 |
 | `query_rtt_ms_p50` | int | 5 回の `SELECT 1` サンプルから得た単一往復レイテンシーの中央値（ミリ秒）。最も近い ms に丸められます。自然なネットワークノイズフロア（実際には 1 ms 以上）は丸め粒度より広いため、有用な精度を失うことなく low-bit hidden channel を排除します。sub-ms LAN 値は 0 または 1 になります。 |
 | `query_rtt_ms_p95` | int | 5 回のサンプルに nearest-rank 法を適用して求めた 95 パーセンタイル（すなわち最も遅い観測値）をミリ秒で表します。最も近い ms に丸められます。短時間のレイテンシースパイクを把握するには p50 と併用してください。5 回のサンプルはあくまで目安であり、ワークロード性能テストではありません。 |
@@ -278,13 +278,13 @@ constant integer 1, no row data)` というラベルの**単一の要約エン�
 | `has_default` | bool | Schema v6 の任意のカタログ観測。省略は不明、明示的な `false` は default がないことをカタログが確認したことを示します。 |
 | `default_kind` | string | Schema v6 の任意の分類 `constant`、`function`、`expression`。`has_default = true` の場合のみ有効で、default のテキストやリテラルはシリアル化しません。 |
 | `default_on_null` | bool | V7オプションのソースカタログ観察機能（Oracle `DEFAULT ON NULL`用）；既定値が存在する場合にのみ有効です。省略されている場合は、観察されていません。 |
-| `type_kind` | string | Schema v6 の任意の閉じたトークン: `enum`、`set`、`domain`、`composite`、`array`、`range`、`alias`。基本型または証拠不明の場合は省略。 |
-| `member_count` | int | Schema v6 の正確な正の構造的 member 数。`enum` と `set` でのみ必須で、member 名はシリアル化しません。 |
-| `domain_has_check` | bool | Schema v6 の任意の domain CHECK 観測。`type_kind = "domain"` の場合のみ有効。 |
+| `type_kind` | string | Schema v6 の任意の閉じたトークン: `enum`、`set`、`domain`、`composite`、`array`、`range`、`alias`。基本型または証拠不明の場合は省略。ネイティブ PostgreSQL コレクタは `array`、`domain`、`composite`、`range` を出力し、正確な正の `member_count` がある場合にのみ `enum` を出力します。閉じた語彙に multirange トークンがないため、PostgreSQL の multirange は引き続き省略されます。任意の構造型クエリが失敗するか、必須の列読み取りと一致しない場合、列インベントリやネイティブ宣言を取り下げることなく、これらの事実が省略されます。 |
+| `member_count` | int | Schema v6 の正確な正の構造的 member 数。`enum` と `set` でのみ必須で、member 名はシリアル化しません。PostgreSQL は enum member のラベルを選択または保持せずに、その数を数えます。 |
+| `domain_has_check` | bool | Schema v6 の任意の domain CHECK 観測。`type_kind = "domain"` の場合のみ有効。PostgreSQL は、任意の domain constraint クエリが成功した場合に、明示的な `true` または `false` を出力します。 |
 | `hidden`, `invisible`, `masked`, `encrypted`, `sparse` | bool | オプションのカタログに関する情報。 `invisible` は、エンジンによって作成された隠し列とは異なります。 省略されている場合は、不明であることを意味します。 明示的に `false` と示されている場合は、カタログがそのプロパティが存在しないことを証明しています。 |
 | `has_check` | bool | Schema v6 の任意の単一列 CHECK 観測。明示的な `true` はすべてテーブルの `check_count` に含まれます。 |
 | `null_fraction` | float型 | `0.0`から`1.0`までのオプションの観測されたNULL値の割合。カーディナリティが存在する場合は、そのブロックのプライバシー保護された公開カウントから導出されます。カーディナリティが存在しない場合は、個別に丸められます。NULLビットマップは保持されません。 |
-| `native_type` | string | `varchar` や `longtext` など、任意のサニタイズ済みエンジン基本型。識別子、enum member、default、expression は含みません。ネイティブ MySQL および SQL Server collector が出力します。 |
+| `native_type` | string | オプションの、サイトで定義された識別子、列挙型のメンバー、既定値、または式を含まない、サニタイズされたエンジン宣言。標準的な型名は、ソースDDLで使用されるエイリアスとは異なる場合があります。このフィールドは配列の境界や次元数を示すものではありません。安全な宣言が利用できない場合は省略されます。 |
 | `declared_max_chars` | int | 任意の宣言済み文字容量。PostgreSQL の `character`/`character varying` カタログ値、および既定の balanced/exact MySQL モードでは exact。MySQL で `--length-fidelity strict` を使った場合のみ粗く丸めます。 |
 | `declared_max_bytes` | int | 任意の宣言済みバイト容量。既定の balanced/exact MySQL モードでは exact。`--length-fidelity strict` の場合のみ粗く丸めます。 |
 | `length_semantics` | 文字列. | V7オプションで指定可能な長さの単位は、`characters`、`bytes`、`not-applicable`、または`unknown`です。これにより、宣言をシリアライズすることなく、OracleのCHARとBYTEの区別を維持できます。 |

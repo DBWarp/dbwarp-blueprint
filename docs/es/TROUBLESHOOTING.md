@@ -10,7 +10,7 @@ Los errores comienzan con un código de mensaje estable `DBPnnnnS`, por ejemplo,
 
 ## La compilación desde el código fuente termina con estado 2 o 3
 
-`build.sh` se cierra con el código de estado 2 cuando la versión de `rustc` instalada no coincide con la versión especificada en `rust-toolchain.toml` y el acceso a la red no ha sido aprobado explícitamente. Instale exactamente esa versión de Rust, o, después de revisar el límite de descarga, permita que el script obtenga su versión inicial, verificada mediante checksum:
+`build.sh` se cierra con el código de estado 2 cuando no se encuentra ninguna `rustc` instalada que cumpla con el `rust-version` mínimo en `Cargo.toml` y el acceso a la red no ha sido aprobado explícitamente. Instale esa versión de Rust o una más reciente, o, después de revisar el límite de descarga, permita que el script instale el compilador de la versión mediante su proceso de inicio (bootstrap) verificado mediante checksum:
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -47,7 +47,7 @@ En Windows las variables de configuración regional suelen estar ausentes; pase 
 
 ## La anchura o los colores del banner son incorrectos
 
-La anchura procede de `COLUMNS` cuando está definida; en otro caso, de la consola en Linux y macOS, o de 80 columnas. La capacidad de color procede de `NO_COLOR`, `TERM` y `COLORTERM`; si falta `TERM`, algo normal en Windows, se usan 16 colores. Use `--color always`, `--color never` o defina `COLUMNS` para anularlo.
+La anchura procede de `COLUMNS` cuando está definida; en otro caso, de la consola en Linux, macOS y Windows, o de 80 columnas. La capacidad de color procede de `NO_COLOR`, `TERM` y `COLORTERM`; si falta `TERM`, algo normal en Windows, se usan 16 colores. Use `--color always`, `--color never` o defina `COLUMNS` para anularlo.
 
 ## Se rechaza la contraseña en la URI
 
@@ -91,11 +91,7 @@ Si el nombre de host del certificado no coincide, corrija el nombre DNS o el cer
 
 ## Raíces de confianza TLS de SQL Server
 
-En SQL Server, los modos que verifican certificados utilizan el almacén de
-confianza del sistema operativo cuando se omite `--tls-ca`. Un archivo `.pem` o
-`.crt` proporcionado debe contener exactamente un certificado de CA y sustituye
-esas raíces. El controlador comprueba el nombre de host de la conexión tanto con
-`verify-ca` como con `verify-full`.
+Para SQL Server, los modos que verifican el certificado utilizan el almacén de confianza del sistema operativo cuando `--tls-ca` se omite. Un archivo `.pem` o `.crt` proporcionado puede contener uno o más certificados PEM CA; también se acepta un certificado `.der`. El archivo proporcionado reemplaza esas raíces. El controlador verifica el nombre de host de la conexión tanto en `verify-ca` como en `verify-full`.
 
 ## Consentimiento obligatorio
 

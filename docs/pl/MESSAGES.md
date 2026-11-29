@@ -49,7 +49,7 @@ Kod jest stabilny i niezależny od języka. Jego podsumowanie, przyczyna i dzia�
 | `DBP1006E` | Zażądano próbkowania kompresji plików strukturalnych bez jawnego `--yes`. |
 | `DBP1007E` | Żądany tryb zachowania dokładnej długości dla silnika, który go nie obsługuje. |
 | `DBP1008E` | `--preserve-exact-lengths` powoduje konflikt z wymogiem ścisłego zachowania długości. |
-| `DBP1009E` | Zażądano dokładnej wierności długości próbek bez jawnego `--yes`. |
+| `DBP1009E` | Dokładne długości próbek mogą ujawnić bardziej precyzyjne statystyki źródła i wymagają jawnego `--yes`. |
 | `DBP1010E` | Wbudowany katalog lokalizacji jest niekompletny lub niespójny. |
 | `DBP1011E` | Argumenty wiersza poleceń są nieprawidłowe. |
 | `DBP1012E` | Obsługiwany URI połączenia z bazą danych ma nieprawidłową składnię. |
@@ -93,7 +93,7 @@ Kod jest stabilny i niezależny od języka. Jego podsumowanie, przyczyna i dzia�
 | `DBP1410W` | Opcjonalny katalog artefaktów był niedostępny, dlatego kompletność została jawnie obniżona. |
 | `DBP1411W` | Dowód topologii jest niedostępny; wdrożenie i rola lokalna pozostają nieznane. |
 | `DBP1412W` | Wykryto układ rozproszony lub shardowany, ale pełne wymiarowanie zbiorcze było niedostępne. |
-| `DBP1413W` | Pokrycie tabel, wierszy lub bajtów jest niepełne albo nieznane. |
+| `DBP1413W` | Pokrycie inwentarza tabel, liczby wierszy lub rozmiaru zbioru danych jest niekompletne albo nieznane; sum nie należy traktować jako pełnego zbioru danych. |
 | `DBP1414W` | Relacja źródła pakietu jest nieznana, więc obliczenia między źródłami są niebezpieczne. |
 | `DBP1415W` | Zadeklarowane repliki różnią się; zachowano deterministycznego reprezentanta bez uśredniania. |
 | `DBP1416W` | Grupa shardów jest niepełna i nie wnosi sum zbiorczych. |
@@ -108,14 +108,16 @@ Kod jest stabilny i niezależny od języka. Jego podsumowanie, przyczyna i dzia�
 | `DBP1425W` | SQL Server zgłosił aktywny filtr zabezpieczeń wierszy; próbkowanie Tier 2 celowo pominięto zamiast mierzyć przefiltrowany podzbiór. |
 | `DBP1426E` | Podczas konfiguracji, uruchamiania SQL*Plus, rozwiązywania nazw właścicieli, przechwytywania lub mapowania wystąpił błąd podstawowego przechwytywania danych Oracle. |
 | `DBP1427W` | Nie można było w pełni potwierdzić pochodzenia wersji klienta Oracle SQL*Plus; przechwytywanie kontynuowano z jawnym ograniczeniem. |
-| `DBP1428W` | Oracle Basic zatrzymał się przed wykonaniem każdego z planowanych zapytań do katalogu; odczytane tabele, kolumny, wiersze i rozmiary zostały zachowane, a Blueprint został oznaczony jako niekompletny. |
-| `DBP1429W` | Wersja Oracle Basic zachowała podstawowe dane dotyczące tabel, kolumn, wierszy i rozmiarów, gdy co najmniej jedno dodatkowe zapytanie katalogowe było niedostępne. |
+| `DBP1428W` | Oracle Basic zatrzymał się przed wykonaniem wszystkich planowanych zapytań do katalogu. Dostępne są tylko dane katalogu odczytane przed zatrzymaniem; wymagane dane są sprawdzane oddzielnie przed zapisaniem Blueprint. |
+| `DBP1429W` | Co najmniej jedno opcjonalne zapytanie Oracle Basic do katalogu było niedostępne. Sam ten fakt nie uniemożliwia zapisania Blueprint; wymagane dane katalogu są sprawdzane oddzielnie. |
 | `DBP1430W` | Oracle Basic opublikowało swój Blueprint, ale nie mogło utworzyć opcjonalnego pliku strumienia offline. |
+| `DBP1431W` | Jeden lub więcej właścicieli Oracle zostało pominiętych, ponieważ wymagane dane katalogowe tabeli lub kolumny były niedostępne. Ostrzeżenie podaje liczbę pominiętych elementów; pozostali właściciele, których dane można odczytać, pozostają w Blueprint. |
 | `DBP1501E` | Awaria na granicy przechwytywania pliku strukturalnego. |
 | `DBP1502E` | Niepowodzenie danych wyjściowych Blueprint lub pakietu. |
 | `DBP1503E` | Niepowodzenie generowania prezentacji PowerPoint. |
 | `DBP1504W` | Nie można zapisać dziennika audytu. |
 | `DBP1505E` | Strumień offline Oracle Basic nie przeszedł walidacji dotyczącej uprawnień do plików, limitu rozmiaru, sum kontrolnych, zestawu zapytań lub struktury katalogu. |
+| `DBP1506W` | Blueprint został zapisany, ale nie udało się utworzyć ani zapisać opcjonalnej prezentacji PowerPoint. Ostrzeżenie zawiera ścieżkę prezentacji oraz powód błędu. |
 | `DBP1601E` | Niepowodzenie uzyskania poświadczeń. |
 | `DBP1602E` | Niepowodzenie konfiguracji TLS. |
 | `DBP1603E` | Niepowodzenie uzyskania nazwy użytkownika bazy danych. |

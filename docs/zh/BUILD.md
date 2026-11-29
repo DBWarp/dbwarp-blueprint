@@ -23,7 +23,7 @@ target/release/dbwarp-blueprint
 其他示例均使用 `./dbwarp-blueprint`。从源代码构建后，请直接运行
 `target/release/dbwarp-blueprint`，或先将该文件复制为 `./dbwarp-blueprint`。
 
-如果尚未安装固定的 Rust 工具链，且允许经过审查的网络访问，请明确选择启用：
+使用已安装的 Rust 编译器，版本须等于或高于 `Cargo.toml` 中 `rust-version` 指定的最低版本（当前为 1.94.0）。使用较新的编译器无需下载发布构建所用的编译器。如果没有安装合适的编译器且允许网络访问，请明确授权安装发布构建所用的编译器：
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -33,17 +33,17 @@ ALLOW_NETWORK=1 ./build.sh
 
 `build.sh` 被刻意设计得较为保守：
 
-- 从 `rust-toolchain.toml` 读取固定的 Rust 版本
-- 如果现有 `rustc` 与固定版本匹配，则使用该版本
+- 读取 `Cargo.toml` 中支持的最低 Rust 版本。
+- 使用您已安装的 `rustc` 软件，版本为该版本或更高版本，以及其现有的 Cargo 缓存。
 - 除非设置 `ALLOW_NETWORK=1`，否则拒绝下载 Rust
 - 固定 rustup 引导程序版本，并在使用前验证其官方 SHA-256
-- 将工具链状态保存在 `./build/` 下
+- 保留所有已下载的工具链状态，存储在 `./build/` 目录下。
 - 使用 Cargo.lock 实现可重现的依赖版本
 - 默认使用 `cargo build --release --locked` 构建
 - 从带依赖源代码的源代码包运行时，自动切换到 `--frozen --offline --locked`
 - 如果不存在 `vendor-crates/`，则拒绝 `DBWARP_BLUEPRINT_OFFLINE=1`
 - 打印生成的二进制文件的 SHA256
-- 在审计中嵌入准确的源修订版本和工作树改动状态
+- 记录了源版本的修订信息以及 Git 工作区的脏状态到审计日志中。一个解压的归档文件携带其原始版本信息，并报告其脏状态为 `unknown`。
 
 它不使用 `sudo`，也不会修改系统的 Rust 安装。
 
@@ -136,6 +136,8 @@ cargo build --release --locked --features integrated-auth-gssapi
 ## 复现发布二进制文件
 
 `./build.sh` 证明了经过审查的源文件可以成功构建；字节身份验证还需要完整的原生构建输入。请查看 `PROVENANCE.json` 中记录的精确源文件版本，该版本随每个版本发布。使用其目标和功能列表、固定的 Rust 工具链、记录的原生 compiler/linker、提交时间戳 `SOURCE_DATE_EPOCH`，以及发布工作流程的路径重映射和链接器标志。Windows 版本还使用 `clang-cl` 和 `/Brepro`。
+
+`release-toolchain.toml` 用于锁定发布版本的编译器；它不用于选择普通源代码构建的编译器。 要使用 `rustup` 显式选择记录的编译器，请使用 `RUSTUP_TOOLCHAIN=<recorded version> ./build.sh` 或 `cargo +<recorded version> build --release --locked`，并结合其他记录的构建输入。
 
 复现这些输入后，将解压的发布二进制文件与本地结果比较：
 

@@ -45,6 +45,14 @@ Odczytuje:
 - przybliżone liczby wierszy;
 - rozmiary tabel i indeksów;
 - rodziny typów kolumn, możliwość występowania wartości NULL oraz zaokrąglone statystyki długości, jeśli są dostępne;
+- oczyszczone deklaracje typów natywnych, jeśli są obsługiwane. PostgreSQL
+  zapisuje bez prefiksów schematu deklaracje wbudowanych typów i
+  zatwierdzonych rozszerzeń nadające się do serializacji po oczyszczeniu, ale
+  nigdy nie zapisuje nazw domen, typów wyliczeniowych, typów złożonych ani
+  innych typów zdefiniowanych w danym środowisku. Jeśli opcjonalne zapytanie o
+  pochodzenie typu nie może się zakończyć, deklaracje te są pomijane bez
+  usuwania spisu tabel lub kolumn;
+- PostgreSQL informacje o kolumnach strukturalnych, bez nazw typów lub etykiet wyliczeń: `type_kind` (`array`, `domain`, `composite`, `range` lub `enum`), dokładna dodatnia liczba elementów wyliczenia (`member_count`) (elementy są zliczane bez wybierania lub zachowywania ich etykiet), oraz `domain_has_check`, które rejestruje, czy domena, lub domena bazowa, z której jest dziedziczona, ma ograniczenie CHECK. Jeśli opcjonalne zapytanie o typ strukturalny się nie powiedzie, pomija się tylko te informacje;
 - typ indeksu, unikatowość i zanonimizowane numery porządkowe kolumn;
 - strukturę grafu kluczy obcych, jeśli jest dostępny;
 - przybliżone przedziały pojemności źródła zwracane w miarę możliwości przez punkt końcowy bazy danych;
@@ -62,9 +70,16 @@ własnego hosta i nie przedstawia tej stacji roboczej jako serwera bazy danych.
 
 PostgreSQL i MySQL udostępniają ustawienie bufora bazy danych przy standardowych minimalnych uprawnieniach, dlatego pamięć stanowi częściowy dowód z podstawą `database-buffer-cache`, a procesor pozostaje nieznany.
 
-SQL Server wymaga dostępu do zasobów środowiska źródłowego tylko w trybach `--artifact-detail graph` lub `analyzed`, czyli w wersjach rozszerzonych. Tryby podstawowy i standardowy nie wysyłają zapytania o dostępność zasobów systemu operacyjnego i rejestrują zakresy dostępnych zasobów jako `not-requested`.
-
-Ulepszony skrypt przyznaje wymagane uprawnienia na poziomie całego serwera, czyli `VIEW SERVER STATE` (2019) lub `VIEW SERVER PERFORMANCE STATE` (2022/2025), w oddzielnej partii, którą administrator bazy danych (DBA) może usunąć. Jeśli ulepsowany mechanizm przechwytywania nie może odczytać DMV, przechwytywanie kontynuuje i rejestruje katalog jako nieczytelny, zamiast pobierać wartości z lokalnej maszyny lub generować sztuczne dane dotyczące pojemności.
+SQL Server żąda danych o zasobach środowiska źródłowego przy ustawieniu
+`--artifact-detail summary`, `graph` lub `analyzed`. Przy ustawieniu
+`--artifact-detail none` nie wykonuje zapytania o zasoby systemu operacyjnego i
+rejestruje zakresy zasobów jako `not-requested`. Skrypt uprawnień Enhanced
+zapewnia wymagane uprawnienia serwerowe `VIEW SERVER STATE` (2019) lub
+`VIEW SERVER PERFORMANCE STATE` (2022/2025) w oddzielnej partii, którą administrator bazy
+danych może usunąć. Niższe poziomy uprawnień celowo pomijają to uprawnienie.
+Jeśli przechwytywanie nie może odczytać DMV, jest kontynuowane, a katalog
+zostaje oznaczony jako nieczytelny, zamiast używać wartości komputera
+lokalnego lub wymyślać zasoby.
 
 Ta ścieżka przechwytywania nie kontaktuje się z żadnym API chmury, Kubernetes,
 hiperwizora ani systemu operacyjnego.

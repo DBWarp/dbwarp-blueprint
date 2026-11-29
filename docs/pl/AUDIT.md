@@ -41,7 +41,7 @@ Narzędzie odczytuje dane wejściowe wybrane przez aktywny tryb:
 | `--password-file PATH` | Jeśli podano | Odczytywany raz. Bufor `Secret` należący do DBWarp jest zerowany przy usunięciu; sterowniki mogą zachować własne kopie zgodnie z opisem w SECURITY.md. Odrzucany w systemach Unix, jeśli może go odczytać grupa lub inni. |
 | `--anonymization-key-file PATH` | Jeśli podano | Przechowywany przez użytkownika klucz HMAC o długości 32 bajtów lub 64 znaków szesnastkowych. Odrzucany w systemach Unix, jeśli może go odczytać grupa lub inni. Klucz nigdy nie jest emitowany. |
 | `--azure-token-file PATH` | Jeśli podano | Token Entra ID dla SQL Server. Odczytywany raz; bufor `Secret` należący do DBWarp jest zerowany przy usunięciu. Odrzucany w systemach Unix, jeśli może go odczytać grupa lub inni. |
-| `--tls-ca PATH` | Jeśli podano | Zaufany CA PEM odczytywany podczas łączenia. PostgreSQL/MySQL akceptują pakiet; SQL Server akceptuje dokładnie jeden certyfikat. Dostarczony plik zastępuje domyślne korzenie silnika. |
+| `--tls-ca PATH` | Jeśli podano | Plik z zaufanym certyfikatem CA odczytywany podczas łączenia. PostgreSQL/MySQL akceptują PEM zestaw; SQL Server akceptuje PEM zestaw lub jeden DER certyfikat i ignoruje początkowy znacznik kolejności bajtów UTF-8. Dostarczony plik zastępuje domyślne katalogi głównych certyfikatów silnika. |
 | `--tls-cert PATH` | Jeśli podano | Certyfikat TLS klienta PostgreSQL/MySQL (PEM), odczytywany podczas łączenia. Odrzucany dla SQL Server z kodem `DBP1015E`. |
 | `--tls-key PATH` | Jeśli podano | Klucz TLS klienta PostgreSQL/MySQL (PEM). W systemach Unix odrzucany, jeśli tryb pozwala na odczyt grupie lub innym użytkownikom. Odczytywany podczas łączenia; dla SQL Server odrzucany z kodem `DBP1015E`. |
 | `--from-toml PATH` | Jeśli podano | Istniejący plik TOML dbwarp-blueprint, odczytywany lokalnie w celu zbudowania prezentacji bez połączenia z bazą danych. |
@@ -50,7 +50,7 @@ Narzędzie odczytuje dane wejściowe wybrane przez aktywny tryb:
 | `--batch-manifest PATH` | Jeśli podano | Manifest oraz każde wskazane przez niego lokalne wejście, poświadczenie, token i ścieżkę TLS. |
 | `--bundle-list`, `--bundle-extract`, `--bundle-pack` | Jeśli podano | Plik TOML pakietu oraz względne pliki Blueprint wymagane do wyświetlania, rozpakowania lub pakowania. |
 | terminal/konsola sterująca (`/dev/tty` w systemach uniksowych) | Jeśli nie podano źródła hasła | Monit z wyłączonym echem. |
-| (tylko podczas budowania) `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `.dbwarp-source-revision` w wydaniach vendored, `vendor/*`, `vendor-crates/*` w pakietach offline | Tylko gdy uruchomiono `./build.sh` | Toolchain, pochodzenie źródła i standardowe dane wejściowe Cargo |
+| (tylko podczas budowania) `release-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `.dbwarp-source-revision` w wydaniach vendored, `vendor/*`, `vendor-crates/*` w pakietach offline | Tylko gdy uruchomiono `./build.sh` | Toolchain, pochodzenie źródła i standardowe dane wejściowe Cargo |
 
 Aplikacja nie ma jawnej ścieżki odczytu:
 - `~/.pgpass`, `~/.my.cnf`, `~/.aws/credentials`, `~/.azure/credentials`
@@ -98,10 +98,7 @@ uwierzytelnianie mogą korzystać z własnych zmiennych i konfiguracji spoza tej
 listy aplikacji. Jeśli zasady wymagają pełnego wykazu procesu i bibliotek, użyj
 śledzenia na poziomie systemu operacyjnego.
 
-Gdy uruchomiono `./build.sh`, odczytywane są `PINNED_RUST` (nadpisanie),
-`ALLOW_NETWORK` (zgoda na pobranie rustup-init), `TARGET` (cel kompilacji
-krzyżowej) oraz standardowe zmienne Cargo/rustup. Żadna z nich nie jest
-odczytywana przez samo narzędzie podczas działania.
+Kiedy `./build.sh` jest uruchamiany, odczytuje `ALLOW_NETWORK` (opcja opt-in do pobrania rustup-init), `TARGET` (cel kompilacji krzyżowej), `DBWARP_BLUEPRINT_FEATURES` (funkcje Cargo, które mają być włączone), `DBWARP_BLUEPRINT_OFFLINE` (wymaga kompilacji offline z dołączonymi zależnościami), `DBWARP_BLUEPRINT_BUILD_REVISION` i `DBWARP_BLUEPRINT_BUILD_DIRTY` (nadpisuje zarejestrowaną wersję źródła i stan drzewa roboczego), `CARGO_TARGET_DIR` (gdzie znaleźć skompilowany plik binarny), `RUSTFLAGS` (rozszerzony o flagę mapowania ścieżek), oraz standardowe zmienne Cargo/rustup. Żaden z tych elementów nie jest odczytywany przez narzędzie w czasie działania.
 
 ## Dziennik audytu każdego uruchomienia
 
@@ -115,7 +112,7 @@ Przykład (poziom 1):
 === dbwarp-blueprint audit ===
 build_source_revision: 0123456789abcdef0123456789abcdef01234567
 build_source_dirty:    false
-build_toolchain:     1.94.0 (vendored)
+build_toolchain:     1.99.1
 mode:                tier-1
 started_at_unix_ms:  1745596800000
 outcome:             ok
@@ -229,7 +226,7 @@ trust_assertions:
   - the anonymization key and source identifiers are not written to the Blueprint
   - artifact summary stores bounded counts and external-prerequisite classes; no object identities or definitions
   - artifact output excludes source object names, SQL text, endpoints, credentials, keys, certificates, and binaries
-  - credential entered through the Secret wrapper and its buffer is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
+  - credential entered through a protected input buffer that is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
 
 run_duration_ms:    142
 finished_at_unix_ms: 1745596800142
@@ -266,7 +263,7 @@ Dziennik audytu:
   `--anonymization-key-file` i ustal `--generated-at`; pola czasu nadal się różnią.
 
 **Warunkowa emisja zapewnienia zaufania.** Wiersz
-"credential entered through the Secret wrapper..." jest emitowany tylko podczas
+"credential entered through a protected input buffer..." jest emitowany tylko podczas
 uruchomień, w których rzeczywiście odczytano poświadczenie. Ścieżki błędów, które
 kończą się przed pozyskaniem poświadczeń (błędy parsowania URI, odmowa przyjęcia
 hasła osadzonego w URI, przebieg próbny itd.), celowo **nie** emitują tego

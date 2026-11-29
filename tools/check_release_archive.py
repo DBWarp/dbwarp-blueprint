@@ -104,8 +104,8 @@ COMMON_REQUIRED = {
     "sql/revoke/sqlserver-2019.sql",
     "sql/revoke/sqlserver-2022.sql",
     "assets/fonts/dm-sans/OFL.txt",
-    ".github/assets/dbwarp-logo-dark.png",
-    ".github/assets/dbwarp-logo-light.png",
+    ".github/assets/dbwarp-blueprint-lockup-dark.png",
+    ".github/assets/dbwarp-blueprint-lockup-light.png",
     "licenses/mysql_async/LICENSE-APACHE",
     "licenses/mysql_async/LICENSE-MIT",
     "licenses/mysql_async/MODIFICATIONS.md",
@@ -567,7 +567,7 @@ def validate_archive(
                 "Cargo.lock",
                 "Cargo.toml",
                 "build.sh",
-                "rust-toolchain.toml",
+                "release-toolchain.toml",
                 "vendor/mysql_async/LICENSE-APACHE",
                 "vendor/mysql_async/LICENSE-MIT",
                 "vendor/mysql_async/MODIFICATIONS.md",
@@ -661,15 +661,15 @@ def validate_archive(
                 source_revision = ""
             if source_revision != revision:
                 failures.append(".dbwarp-source-revision does not match PROVENANCE.json")
-        toolchain_member = files.get("rust-toolchain.toml")
+        toolchain_member = files.get("release-toolchain.toml")
         if toolchain_member and toolchain_member.data and provenance is not None:
             try:
                 toolchain = tomllib.loads(toolchain_member.data.decode("utf-8"))
                 channel = toolchain["toolchain"]["channel"]
                 if channel != provenance.get("rust_toolchain"):
-                    failures.append("rust-toolchain.toml does not match PROVENANCE.json")
+                    failures.append("release-toolchain.toml does not match PROVENANCE.json")
             except (UnicodeDecodeError, tomllib.TOMLDecodeError, KeyError) as exc:
-                failures.append(f"could not validate rust-toolchain.toml: {exc}")
+                failures.append(f"could not validate release-toolchain.toml: {exc}")
     return failures
 
 

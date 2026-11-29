@@ -179,7 +179,7 @@ Ten blok nigdy nie opisuje stacji roboczej, na której działa `dbwarp-blueprint
 | `member_capacity_uniform` | Opcjonalne observed/attested – wartość logiczna; pominięcie oznacza "nieznane". |
 | `features` | Posortowane, zamknięte wpisy, takie jak `autoscaling`, `burstable`, `container-limits-visible`, `database-resource-governed`, `serverless` lub `shared-host`. |
 | `limitations` | Posortowane, zamknięte ograniczenia pochodzenia. `oracle-client-version-mismatch` lub `oracle-client-version-unreadable` wskazują, że wersja klienta Oracle SQL*Plus nie mogła zostać w pełni potwierdzona. `oracle-client-version-below-tested-floor` wskazuje potwierdzonego klienta starszego niż 12.1, czyli próg porównawczy zapisany w tym kontrakcie. Pobieranie katalogu jest kontynuowane, ponieważ pochodzenie banera klienta nie określa struktury bazy danych. |
-| zbiory katalogów | Posortowane, odrębne dowody dotyczące dokładnych katalogów środowiska źródłowego, w tym klasyfikacja edycji SQL Server, nawet jeśli jej opcjonalna funkcja DMV (Dynamic Management View) jest niedostępna. |
+| zbiory katalogów | Posortowane, wzajemnie rozłączne zbiory wskazują, które katalogi środowiska źródłowego próbowano odczytać. SQL Server rejestruje klasyfikację edycji na każdym poziomie. W przypadku edycji zarządzanych samodzielnie, każdy tryb `--artifact-detail` inny niż `none` (w tym domyślny `summary`) próbuje odczytać opcjonalny widok DMV dotyczący zasobów i rejestruje jej wynik: odczyt z rozszerzonymi uprawnieniami lub niemożliwość odczytu bez uprawnień do stanu serwera, w którym to przypadku przechwytywanie kontynuuje się z nieznaną pojemnością. |
 
 Nieznana pojemność nie oznacza pojemności zerowej. Połączenie zdalne nie upoważnia do odczytywania zużycia procesora lub pamięci hosta, na którym działa program, i przekształcania tych danych w informacje o pojemności serwera.
 
@@ -229,7 +229,7 @@ Brakujący, gdy używany jest `--no-rtt-probe` lub gdy samo badanie nie powiodł
 
 | Pole | Typ | Dokładność |
 |---|---|---|
-| `sample_count` | int | exact (zawsze 5 w v1) |
+| `sample_count` | int | dokładny (kolektory PostgreSQL, MySQL i SQL Server zawsze pobierają 5 próbek). |
 | `connect_total_ms` | int | Całkowity czas zegarowy od rozpoczęcia połączenia TCP do gotowej uwierzytelnionej sesji, w milisekundach. Obejmuje uzgadnianie TCP + uzgadnianie TLS (gdy ma zastosowanie) + wyzwanie/odpowiedź uwierzytelniania. Zaokrąglany do najbliższej ms. Zwykle 3–6× `query_rtt_ms_p50`. |
 | `query_rtt_ms_p50` | int | Mediana opóźnienia pojedynczego obiegu dla 5 próbek `SELECT 1`, w milisekundach. Zaokrąglana do najbliższej ms. Naturalny poziom szumu sieciowego (w praktyce ≥ 1 ms) jest szerszy niż dokładność zaokrąglenia, co usuwa ukryty kanał w najmniej znaczących bitach bez utraty użytecznej dokładności. Wartości LAN poniżej ms zapadają się do 0 lub 1. |
 | `query_rtt_ms_p95` | int | 95. percentyl dla 5 próbek, obliczony metodą najbliższej rangi (najwolniejsza obserwacja), w milisekundach. Zaokrąglany do najbliższej ms. Wraz z p50 pomaga wykryć krótkie skoki opóźnienia; pięć próbek służy jedynie do orientacji i nie stanowi testu wydajności obciążenia roboczego. |
@@ -279,13 +279,13 @@ Identyfikator to `col-N`, gdzie `N` to naturalna kolejność atrybutów kolumny 
 | `has_default` | bool | Opcjonalna obserwacja katalogu w schemacie v6. Pominięcie oznacza wartość nieznaną; jawne `false` potwierdza brak wartości domyślnej. |
 | `default_kind` | string | Opcjonalna klasyfikacja `constant`, `function` albo `expression` w schemacie v6, poprawna tylko z `has_default = true`. Tekst i literały nigdy nie są serializowane. |
 | `default_on_null` | bool | Wersja V7, opcjonalna obserwacja katalogu źródłowego dla Oracle `DEFAULT ON NULL`; ważna tylko wtedy, gdy dostępny jest domyślny parametr. "Pominięto" oznacza, że nie została zaobserwowana. |
-| `type_kind` | string | Opcjonalny zamknięty token schematu v6: `enum`, `set`, `domain`, `composite`, `array`, `range` albo `alias`. Pomijany dla typu bazowego lub nieznanych danych. |
-| `member_count` | int | Dokładna dodatnia strukturalna liczba elementów w schemacie v6, wymagana tylko dla `enum` i `set`. Ich nazwy nigdy nie są serializowane. |
-| `domain_has_check` | bool | Opcjonalna obserwacja CHECK domeny w schemacie v6, poprawna tylko z `type_kind = "domain"`. |
+| `type_kind` | string | Opcjonalny zamknięty token schematu v6: `enum`, `set`, `domain`, `composite`, `array`, `range` albo `alias`. Pomijany dla typu bazowego lub nieznanych danych. Natywny kolektor PostgreSQL emituje `array`, `domain`, `composite` i `range`, a `enum` tylko z dodatnią, dokładną wartością `member_count`; multizakresy PostgreSQL nadal są pomijane, ponieważ zamknięty słownik nie zawiera tokenu multizakresu. Jeśli opcjonalne zapytanie o typ strukturalny zakończy się niepowodzeniem lub będzie sprzeczne z obowiązkowym odczytem kolumn, te informacje zostaną pominięte bez wycofania inwentaryzacji kolumn ani deklaracji natywnej. |
+| `member_count` | int | Dokładna dodatnia strukturalna liczba elementów w schemacie v6, wymagana tylko dla `enum` i `set`. Ich nazwy nigdy nie są serializowane. PostgreSQL zlicza elementy wyliczenia bez wybierania ani przechowywania ich etykiet. |
+| `domain_has_check` | bool | Opcjonalna obserwacja CHECK domeny w schemacie v6, poprawna tylko z `type_kind = "domain"`. PostgreSQL emituje jawne `true` lub `false`, gdy opcjonalne zapytanie o ograniczenia domeny zakończy się powodzeniem. |
 | `hidden`, `invisible`, `masked`, `encrypted`, `sparse` | bool | Opcjonalne obserwacje katalogu. `invisible` różni się od ukrytej kolumny utworzonej przez silnik. Pominięto oznacza nieznane; jawne `false` oznacza, że katalog potwierdził brak tej właściwości. |
 | `has_check` | bool | Opcjonalna obserwacja jednokolumnowego CHECK w schemacie v6. Każde `true` jest objęte `check_count` tabeli. |
 | `null_fraction` | liczba zmiennoprzecinkowa. | Opcjonalny, obserwowany odsetek wartości null z zakresu `0.0` do `1.0`. Jeśli dostępna jest informacja o kardynalności, jest ona pobierana z zaokrąglonych, publicznych liczników tego bloku; w przeciwnym razie jest zaokrąglana niezależnie. Żadna mapa bitowa wartości null nie jest przechowywana. |
-| `native_type` | string | Opcjonalny oczyszczony typ bazowy silnika, taki jak `varchar` lub `longtext`; bez identyfikatorów, elementów typu wyliczeniowego, wartości domyślnych i wyrażeń. Emitowany przez natywne kolektory MySQL i SQL Server. |
+| `native_type` | string | Opcjonalna, oczyszczona deklaracja silnika, bez lokalnie zdefiniowanych identyfikatorów, elementów wyliczeń, wartości domyślnych ani wyrażeń. Kanoniczna pisownia typów może różnić się od aliasów używanych w źródłowym DDL. Pole nie określa granic ani liczby wymiarów tablic. Pomijana, gdy bezpieczna deklaracja jest niedostępna. |
 | `declared_max_chars` | int | Opcjonalna zadeklarowana pojemność znakowa. Dokładna dla wartości katalogowych PostgreSQL `character`/`character varying` oraz w domyślnym zrównoważonym/dokładnym trybie MySQL; zgrubnie zaokrąglana tylko z MySQL `--length-fidelity strict`. |
 | `declared_max_bytes` | int | Opcjonalna zadeklarowana pojemność bajtowa. Dokładna w domyślnym zrównoważonym/dokładnym trybie MySQL; zgrubnie zaokrąglana tylko z `--length-fidelity strict`. |
 | `length_semantics` | ciąg znaków | Wersja V7: Opcjonalna jednostka długości deklarowana: `characters`, `bytes`, `not-applicable` lub `unknown`. Pozwala to zachować semantykę Oracle CHAR w porównaniu do BYTE bez serializacji deklaracji. |
@@ -360,7 +360,7 @@ traktowane jako wstępnie skompresowane kontenery binarne.
 
 ## `[tables.<id>.idxs.<iid>]`
 
-Identyfikator to `idx-N`, gdzie `N` to pozycja indeksu (liczona od 1) w obrębie tabeli, posortowana według HMAC-SHA256 nazwy indeksu, oddzielonego znakiem specjalnym. Schemat wersji 7 wymaga zbioru ciągów `idx-1` do `idx-N` dla każdej tabeli; zero, wiodące zera, luki oraz sufiksy nie będące cyframi są nieprawidłowe.
+Identyfikator ma postać `idx-N`, gdzie `N` jest liczoną od 1 pozycją indeksu w tabeli po posortowaniu według wartości HMAC-SHA256 nazwy indeksu z separacją domen. Schemat wersji 7 wymaga zbioru ciągów `idx-1` do `idx-N` dla każdej tabeli; zero, wiodące zera, luki oraz sufiksy nie będące cyframi są nieprawidłowe.
 
 | Pole | Typ | Wartości |
 |---|---|---|

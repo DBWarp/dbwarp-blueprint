@@ -11,7 +11,8 @@ reproducible behavior.
 
 ## Preparing a change
 
-- Use the pinned toolchain and locked dependencies described in [BUILD.md](BUILD.md).
+- Use a Rust compiler at or above the `rust-version` in `Cargo.toml` and the
+  locked dependencies, as described in [BUILD.md](BUILD.md).
 - Keep changes focused and add regression coverage for changed behavior.
 - Never include customer data, credentials, private infrastructure details or
   identifying audit evidence in a patch or fixture.
@@ -25,7 +26,8 @@ reproducible behavior.
 
 ## Local checks
 
-From the source repository, with the pinned toolchain installed:
+From the source repository, with a Rust compiler at or above the
+`rust-version` in `Cargo.toml` installed:
 
 ```bash
 cargo fmt --all --check

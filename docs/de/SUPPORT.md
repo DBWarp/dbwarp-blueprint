@@ -33,7 +33,7 @@ Weitergabe.
 
 ## Unterstützte Konfigurationen
 
-[STATUS.md](../../STATUS.md) beschreibt die Fähigkeiten und die unterstützten Datenbankversionen. [BUILD.md](BUILD.md) beschreibt plattform- und authentifizierungs-spezifische Build-Anforderungen. Rust ist auf die exakte Version in `rust-toolchain.toml` festgelegt; andere Toolchains wurden möglicherweise nicht getestet.
+[STATUS.md](../../STATUS.md) beschreibt die Fähigkeiten und die unterstützten Datenbankversionen. [BUILD.md](BUILD.md) beschreibt die plattform- und authentifizierungs-spezifischen Build-Anforderungen. Source-Builds akzeptieren einen installierten Rust-Compiler ab der in `Cargo.toml` unter `rust-version` angegebenen Mindestversion. Release-Builds verwenden den exakten Compiler in `release-toolchain.toml` und protokollieren ihn in `PROVENANCE.json`.
 
 Anleitungen zu Berechtigungen für Managed-Services sind keine Aussage darüber, dass jeder Dienst oder jede Konfiguration getestet wurde. Verwenden Sie die entsprechenden [Berechtigungsanforderungen](../../sql/grants/DATABASE_PERMISSIONS.md) und testen Sie die genaue Konfiguration, bevor Sie sie in der Produktion einsetzen.
 

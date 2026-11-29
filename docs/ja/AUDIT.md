@@ -41,7 +41,7 @@ Avro、およびバンドル操作では、アプリケーションが開始す�
 | `--password-file PATH` | 指定された場合 | 1 回読み取ります。DBWarp が所有する `Secret` バッファーは破棄時にゼロ化されますが、ドライバーは SECURITY.md の説明どおり独自のコピーを保持する場合があります。Unix でグループまたは他ユーザーが読み取れるモードは拒否します。 |
 | `--anonymization-key-file PATH` | 指定された場合 | お手元で管理する 32 バイトまたは 64 桁の 16 進 HMAC キー。Unix でグループまたは他ユーザーが読み取れる場合は拒否します。キーは出力されません。 |
 | `--azure-token-file PATH` | 指定された場合 | SQL Server Entra ID トークン。1 回読み取ります。DBWarp が所有する `Secret` バッファーは破棄時にゼロ化されます。Unix でグループまたは他ユーザーが読み取れるモードは拒否します。 |
-| `--tls-ca PATH` | 指定された場合 | 接続時に読み取る信頼済み CA PEM。PostgreSQL/MySQL はバンドルを受け入れ、SQL Server は正確に 1 つの証明書を受け入れます。指定したファイルはエンジンの既定ルートを置き換えます。 |
+| `--tls-ca PATH` | 指定された場合 | 接続時に読み込まれる信頼できるCAファイル。PostgreSQL/MySQL は、PEM バンドルを受け入れます。SQL Server は、PEM バンドル、または1つのDER証明書を受け入れ、先頭のUTF-8バイトオーダーマークを無視します。提供されたファイルは、エンジンの既定のルートを置き換えます。 |
 | `--tls-cert PATH` | 指定された場合 | PostgreSQL/MySQL のクライアント TLS 証明書（PEM）。接続時に読み取ります。SQL Server では `DBP1015E` で拒否されます。 |
 | `--tls-key PATH` | 指定された場合 | PostgreSQL/MySQL のクライアント TLS 鍵（PEM）。Unix ではグループまたはその他のユーザーが読み取り可能なモードを拒否します。接続時に読み取り、SQL Server では `DBP1015E` で拒否されます。 |
 | `--from-toml PATH` | 指定された場合 | データベース接続なしでデッキを構築するため、ローカルで読み取る既存の dbwarp-blueprint TOML ファイル。 |
@@ -50,7 +50,7 @@ Avro、およびバンドル操作では、アプリケーションが開始す�
 | `--batch-manifest PATH` | 指定された場合 | マニフェスト、およびマニフェストが参照するすべてのローカル入力、資格情報、トークン、TLS パス。 |
 | `--bundle-list`, `--bundle-extract`, `--bundle-pack` | 指定された場合 | バンドル TOML と、一覧表示、抽出、作成に必要な相対パスの Blueprint ファイル。 |
 | 制御端末/コンソール（Unix 系では `/dev/tty`） | パスワードソースが指定されていない場合 | echo を無効にしたプロンプト。 |
-| （ビルド時のみ）`rust-toolchain.toml`、`Cargo.toml`、`Cargo.lock`、vendored release の `.dbwarp-source-revision`、`vendor/*`、`vendor-crates/*` | `./build.sh` の実行時のみ | toolchain、source provenance、標準 Cargo ビルド入力。 |
+| （ビルド時のみ）`release-toolchain.toml`、`Cargo.toml`、`Cargo.lock`、vendored release の `.dbwarp-source-revision`、`vendor/*`、`vendor-crates/*` | `./build.sh` の実行時のみ | toolchain、source provenance、標準 Cargo ビルド入力。 |
 
 アプリケーションには、次を明示的に読み取る経路がありません:
 - `~/.pgpass`、`~/.my.cnf`、`~/.aws/credentials`、`~/.azure/credentials`
@@ -95,10 +95,7 @@ Avro、およびバンドル操作では、アプリケーションが開始す�
 あります。ポリシーでプロセスとライブラリの完全な一覧が必要な場合は、OS
 レベルのトレースを使用してください。
 
-`./build.sh` の実行時は、`PINNED_RUST`（上書き）、`ALLOW_NETWORK`
-（rustup-init ダウンロードへの opt-in）、`TARGET`（cross-compile target）に加え、
-標準の cargo / rustup 変数を読み取ります。本ツール自体は実行時に
-これらを読み取りません。
+`./build.sh`が実行される際、`ALLOW_NETWORK`（rustup-initのダウンロードに関するオプション）、`TARGET`（クロスコンパイルのターゲット）、`DBWARP_BLUEPRINT_FEATURES`（有効にするCargo機能）、`DBWARP_BLUEPRINT_OFFLINE`（同梱の依存関係を使ったオフラインビルドを要求）、`DBWARP_BLUEPRINT_BUILD_REVISION`と`DBWARP_BLUEPRINT_BUILD_DIRTY`（記録されたソースのバージョンとワークツリーの状態を上書き）、`CARGO_TARGET_DIR`（ビルドされたバイナリの場所）、`RUSTFLAGS`（パスのリマッピングオプションが追加された）、および標準のCargo/rustup変数が読み込まれます。これらの変数は、実行時にツール自体によって読み込まれることはありません。
 
 ## 実行ごとの監査ログ
 
@@ -112,7 +109,7 @@ Avro、およびバンドル操作では、アプリケーションが開始す�
 === dbwarp-blueprint audit ===
 build_source_revision: 0123456789abcdef0123456789abcdef01234567
 build_source_dirty:    false
-build_toolchain:     1.94.0 (vendored)
+build_toolchain:     1.99.1
 mode:                tier-1
 started_at_unix_ms:  1745596800000
 outcome:             ok
@@ -226,7 +223,7 @@ trust_assertions:
   - the anonymization key and source identifiers are not written to the Blueprint
   - artifact summary stores bounded counts and external-prerequisite classes; no object identities or definitions
   - artifact output excludes source object names, SQL text, endpoints, credentials, keys, certificates, and binaries
-  - credential entered through the Secret wrapper and its buffer is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
+  - credential entered through a protected input buffer that is zeroized on drop; driver APIs may retain copies as documented under 'Driver-owned credential copies' in SECURITY.md
 
 run_duration_ms:    142
 finished_at_unix_ms: 1745596800142
@@ -260,7 +257,7 @@ assertion が出力されます。構造上の長さとサンプル長が正確�
   ください。タイミングフィールドは引き続き変動する。
 
 **trust assertion の条件付き出力。**
-"credential entered through the Secret wrapper..." 行は、
+"credential entered through a protected input buffer..." 行は、
 資格情報を実際に読み取った実行でのみ出力されます。資格情報取得前に中止する
 失敗経路（URI parse error、URI-embedded password の拒否、dry-run など）では、
 意図的にこの行を出力しません。読み取られていない資格情報について

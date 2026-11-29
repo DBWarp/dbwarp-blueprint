@@ -10,7 +10,7 @@
 
 ## 从源代码构建以状态 2 或 3 退出
 
-`build.sh` 在以下情况下会以状态码 2 退出：已安装的 `rustc` 版本与 `rust-toolchain.toml` 中指定的版本不匹配，并且网络访问尚未明确允许。请安装该确切的 Rust 版本，或者，在审查下载范围后，允许脚本获取其指定的、经过校验和验证的启动程序：
+`build.sh` 在没有已安装的 `rustc` 满足 `Cargo.toml` 中 `rust-version` 指定的最低版本，且网络访问未经明确批准时，以状态码 2 退出。安装该版本的 Rust 或更新版本；或者，在检查下载范围后，允许脚本通过校验和验证的引导程序安装发布构建所用的编译器：
 
 ```bash
 ALLOW_NETWORK=1 ./build.sh
@@ -41,7 +41,7 @@ Windows 通常没有这些区域设置变量；请传入 `--lang` 或设置 `DBW
 
 ## 横幅宽度或颜色不正确
 
-设置了 `COLUMNS` 时横幅宽度取自该变量，否则在 Linux 和 macOS 上取自控制台，再否则为 80 列。颜色能力取自 `NO_COLOR`、`TERM` 和 `COLORTERM`；Windows 通常没有 `TERM`，此时使用 16 色。可用 `--color always`、`--color never` 或显式设置 `COLUMNS` 覆盖。
+设置了 `COLUMNS` 时横幅宽度取自该变量，否则在 Linux、macOS 和 Windows 上取自控制台，再否则为 80 列。颜色能力取自 `NO_COLOR`、`TERM` 和 `COLORTERM`；Windows 通常没有 `TERM`，此时使用 16 色。可用 `--color always`、`--color never` 或显式设置 `COLUMNS` 覆盖。
 
 ## URI 中的密码被拒绝
 
@@ -85,7 +85,7 @@ chmod 600 /etc/dbwarp/client.key
 
 ## SQL Server TLS 信任根
 
-对于 SQL Server 的证书验证模式，省略 `--tls-ca` 时会使用操作系统信任存储区。提供的 `.pem` 或 `.crt` 文件必须只包含一个 CA 证书，并替换这些根证书。驱动在 `verify-ca` 和 `verify-full` 两种模式下都会检查连接主机名。
+对于 SQL Server，使用证书验证模式时，如果省略了 `--tls-ca`，则会使用操作系统信任库。提供的 `.pem` 或 `.crt` 文件可能包含一个或多个 PEM CA 证书；也接受一个 `.der` 证书。提供的文件会替换这些根证书。驱动程序会在 `verify-ca` 和 `verify-full` 两种模式下都检查连接的主机名。
 
 ## 需要同意
 

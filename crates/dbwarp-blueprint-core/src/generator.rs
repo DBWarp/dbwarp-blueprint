@@ -160,6 +160,16 @@ pub fn blueprint_row_value_for_generated_rows_with_entropy(
                 synthetic_seed(table_idx, 0, col_idx) ^ 0x4e55_4d45_5249_4301,
                 entropy,
             )
+        } else if is_temporal_type(&ty) && !matches!(ty.as_str(), "date" | "time") {
+            // NDV constrains how many timestamps exist, not a time span of
+            // exactly NDV seconds. Spread the same identities over a bounded
+            // synthetic calendar window as entropy rises. Multiplication is
+            // injective within that window; repeated identities and measured
+            // frequencies are unchanged. No observed date bounds are invented.
+            let year_seconds = 336_u64 * 86_400;
+            let maximum_stride = (year_seconds / distinct_count.max(1)).max(1);
+            let stride = 1 + ((maximum_stride - 1) as f64 * entropy).floor() as u64;
+            value_row_idx.saturating_mul(stride)
         } else {
             value_row_idx
         }
@@ -626,13 +636,35 @@ pub fn generated_value_len(
             len = (len / 2).max(1);
         }
     }
-    let declared_cap = match (column.declared_max_chars, column.declared_max_bytes) {
+    // Captured lengths are source octets, not Unicode character counts.
+    // SQL Server national text uses two octets per UTF-16 code unit.
+    let chars = if source_text_is_utf16(column) {
+        column.declared_max_chars.saturating_mul(2)
+    } else {
+        column.declared_max_chars
+    };
+    let declared_cap = match (chars, column.declared_max_bytes) {
         (0, 0) => u64::MAX,
         (chars, 0) => chars,
         (0, bytes) => bytes,
         (chars, bytes) => chars.min(bytes),
     };
     len.min(declared_cap).min(max_value_bytes.max(1)).max(1) as usize
+}
+
+/// The unit of captured text lengths is independent of the destination writer.
+pub fn source_text_is_utf16(column: &BlueprintColumn) -> bool {
+    let base = column
+        .native_type
+        .trim()
+        .split(['(', ' '])
+        .next()
+        .unwrap_or("");
+    ["nvarchar", "nchar", "ntext"]
+        .iter()
+        .any(|name| base.eq_ignore_ascii_case(name))
+        || column.charset.eq_ignore_ascii_case("utf-16le")
+        || column.charset.eq_ignore_ascii_case("utf16le")
 }
 
 pub fn entropy_from_column(column: &BlueprintColumn) -> f64 {
@@ -1524,14 +1556,39 @@ fn generated_text_value(
     entropy: f64,
     generated_distinct_count: Option<u64>,
 ) -> String {
-    let len = generated_value_len(table, column, row_idx, col_idx, max_value_bytes);
+    let source_len = generated_value_len(table, column, row_idx, col_idx, max_value_bytes);
     let style = column.style.to_ascii_lowercase();
     let ty = normalized_type(column.column_type.as_str());
+    let utf16 = source_text_is_utf16(column);
+    let len = if utf16 {
+        (source_len / 2).max(1)
+    } else {
+        source_len
+    };
     if style.contains("json") || ty.contains("json") {
         return generated_json(row_idx, col_idx, len, entropy);
     }
     if style.contains("xml") || ty.contains("xml") {
         return generated_xml(row_idx, col_idx, len, entropy);
+    }
+    let encoded_alphabet: Option<&[u8]> =
+        if is_binary_type(&ty) || style.contains("binary") || style.contains("base64") {
+            Some(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
+        } else if style.contains("hex") {
+            Some(b"0123456789abcdef")
+        } else if style.contains("numeric") {
+            Some(b"0123456789")
+        } else {
+            None
+        };
+    if utf16 {
+        if let Some(alphabet) = encoded_alphabet {
+            let value = generated_alphabet(row_idx, col_idx, len, entropy, alphabet);
+            return generated_distinct_count
+                .filter(|d| *d > 1)
+                .and_then(|d| inject_alphabet_domain_token(&value, row_idx, d, alphabet))
+                .unwrap_or(value);
+        }
     }
     if is_binary_type(&ty) || style.contains("binary") || style.contains("base64") {
         return generated_base64(row_idx, col_idx, len, entropy);
@@ -1541,6 +1598,26 @@ fn generated_text_value(
     }
     if style.contains("numeric") {
         return generated_alphabet(row_idx, col_idx, len, entropy, b"0123456789,.- ");
+    }
+    if utf16 {
+        // Produce logical text once. Writers only encode it; they must not
+        // shorten it again according to the destination's encoding. A BMP
+        // alphabet gives an exact source-octet budget while remaining UTF-8
+        // internally, with the existing allocation limit enforced separately.
+        let units = len.min((max_value_bytes / 3).max(1) as usize);
+        let mut value = if max_value_bytes < 3 {
+            "a".repeat(units)
+        } else {
+            generated_utf16_text(row_idx, col_idx, units, entropy)
+        };
+        if let Some(distinct) = generated_distinct_count.filter(|d| *d > 1) {
+            if let Some(with_identity) = inject_utf16_domain_token(&value, row_idx, distinct) {
+                if with_identity.len() as u64 <= max_value_bytes {
+                    value = with_identity;
+                }
+            }
+        }
+        return value;
     }
     let value = if ty == "string"
         || column.charset.to_ascii_lowercase().contains("utf")
@@ -1554,6 +1631,92 @@ fn generated_text_value(
         .filter(|distinct| *distinct > 1)
         .and_then(|distinct| inject_statistical_domain_token(value.as_str(), row_idx, distinct))
         .unwrap_or(value)
+}
+
+fn inject_utf16_domain_token(value: &str, value_index: u64, distinct_count: u64) -> Option<String> {
+    let value_index = value_index % distinct_count.max(1);
+    let units = value.encode_utf16().count();
+    let decimal_units = decimal_width(distinct_count.saturating_sub(1)) as usize;
+    let token = if decimal_units <= units {
+        format!("{value_index:0decimal_units$}")
+    } else {
+        // Printable BMP characters carry more identity per UTF-16 unit than
+        // decimal digits. Exclude surrogate, control and escaped characters.
+        static ALPHABET: std::sync::OnceLock<Vec<char>> = std::sync::OnceLock::new();
+        let alphabet = ALPHABET.get_or_init(|| {
+            (0x20..0xfffe)
+                .filter_map(char::from_u32)
+                .filter(|ch| ch.escape_debug().count() == 1)
+                .collect()
+        });
+        let radix = alphabet.len() as u64;
+        let mut width = 1;
+        let mut capacity = radix;
+        while capacity < distinct_count {
+            width += 1;
+            capacity = capacity.saturating_mul(radix);
+        }
+        if width > units {
+            return None;
+        }
+        let mut ordinal = value_index;
+        let mut token = vec!['一'; width];
+        for character in token.iter_mut().rev() {
+            *character = alphabet[(ordinal % radix) as usize];
+            ordinal /= radix;
+        }
+        token.into_iter().collect::<String>()
+    };
+    Some(
+        value
+            .chars()
+            .take(units - token.encode_utf16().count())
+            .collect::<String>()
+            + &token,
+    )
+}
+
+fn inject_alphabet_domain_token(
+    value: &str,
+    index: u64,
+    distinct: u64,
+    alphabet: &[u8],
+) -> Option<String> {
+    let radix = alphabet.len() as u64;
+    let mut width = 1;
+    let mut capacity = radix;
+    while capacity < distinct {
+        width += 1;
+        capacity = capacity.saturating_mul(radix);
+    }
+    if width > value.len() {
+        return None;
+    }
+    let mut index = index % distinct.max(1);
+    let mut token = vec![alphabet[0]; width];
+    for digit in token.iter_mut().rev() {
+        *digit = alphabet[(index % radix) as usize];
+        index /= radix;
+    }
+    Some(value[..value.len() - width].to_owned() + std::str::from_utf8(&token).ok()?)
+}
+
+fn generated_utf16_text(row_idx: u64, col_idx: u64, units: usize, entropy: f64) -> String {
+    const LETTERS: &[char] = &['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'é', 'λ', '界', '語'];
+    let mut value = String::with_capacity(units.saturating_mul(3));
+    let mut state = synthetic_seed(0, row_idx, col_idx);
+    for index in 0..units {
+        state = mix64(state.wrapping_add(index as u64));
+        let noisy = ((state >> 32) % 10_000) as f64 / 10_000.0 < entropy.clamp(0.0, 1.0);
+        value.push(
+            LETTERS[if noisy {
+                state as usize % LETTERS.len()
+            } else {
+                index % 8
+            }],
+        );
+    }
+    value
 }
 
 fn inject_statistical_domain_token(
@@ -2230,13 +2393,23 @@ fn generated_date(seed: u64) -> String {
 }
 
 fn generated_time(seed: u64, precision: u64, entropy: f64) -> String {
-    let second = seed % 60;
-    let minute = (seed / 61) % 60;
-    let hour = (seed / 3_661) % 24;
-    format!(
-        "{hour:02}:{minute:02}:{second:02}{}",
-        generated_fractional_second(seed, precision, entropy)
-    )
+    let precision = precision.min(9) as u32;
+    let fractional_domain = 10_u64.pow(precision);
+    let domain = 86_400_u64.saturating_mul(fractional_domain);
+    let ordinal = entropy_permuted_index(seed % domain, domain, 0x5449_4d45_5f4e_4456, entropy);
+    let whole_seconds = ordinal / fractional_domain;
+    let second = whole_seconds % 60;
+    let minute = (whole_seconds / 60) % 60;
+    let hour = (whole_seconds / 3_600) % 24;
+    if precision == 0 {
+        format!("{hour:02}:{minute:02}:{second:02}")
+    } else {
+        let fraction = ordinal % fractional_domain;
+        format!(
+            "{hour:02}:{minute:02}:{second:02}.{fraction:0width$}",
+            width = precision as usize
+        )
+    }
 }
 
 fn generated_timestamp(seed: u64, with_timezone: bool, precision: u64, entropy: f64) -> String {
@@ -2267,7 +2440,13 @@ fn generated_fractional_second(seed: u64, precision: u64, entropy: f64) -> Strin
     let value = if variable_digits == 0 {
         0
     } else {
-        seed % modulus
+        // Whole seconds and fractional seconds are independent dimensions.
+        // Reusing `seed % modulus` here correlates both clock components and
+        // makes even the highest-entropy temporal profile unrealistically
+        // compressible. Mixing the value identity is deterministic: repeated
+        // domain members still receive identical fractions, and precision
+        // and the zero-entropy representation remain unchanged.
+        mix64(seed ^ 0x4652_4143_5449_4f4e) % modulus
     };
     format!(".{value:0precision$}")
 }
@@ -2371,6 +2550,40 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     #[test]
+    fn unicode_generation_owns_source_octets_before_destination_encoding() {
+        let column = BlueprintColumn {
+            ordinal: 1,
+            column_type: "text".into(),
+            native_type: "nvarchar(20)".into(),
+            charset: "utf-16le".into(),
+            declared_max_chars: 20,
+            declared_max_bytes: 40,
+            len_avg: 30,
+            len_p95: 30,
+            ..Default::default()
+        };
+        let table = BlueprintTable {
+            rows: 500,
+            cols: BTreeMap::from([("v".into(), column.clone())]),
+            ..Default::default()
+        };
+        for entropy in [0.0, 0.5, 1.0] {
+            let mut values = BTreeSet::new();
+            for row in 0..500 {
+                let value = generated_text_value(&table, &column, row, 0, 128, entropy, Some(500));
+                assert_eq!(value.encode_utf16().count() * 2, 30);
+                assert!(value.len() <= 128);
+                assert!(values.insert(value));
+            }
+        }
+        for bytes in 1..40 {
+            let value = generated_text_value(&table, &column, 0, 0, bytes, 1.0, None);
+            assert!(value.len() <= bytes as usize);
+            assert!(value.encode_utf16().count() <= 20);
+        }
+    }
+
+    #[test]
     fn generated_json_respects_value_cap() {
         let mut table = BlueprintTable {
             rows: 100,
@@ -2404,6 +2617,161 @@ mod tests {
         )
         .unwrap();
         assert!(value.len() <= 128);
+    }
+
+    #[test]
+    fn utf16_text_styles_keep_structured_values_with_source_byte_budgets() {
+        let table = BlueprintTable {
+            rows: 100,
+            table_bytes: 20_000,
+            ..Default::default()
+        };
+        for (style, opening, closing) in [("json", "{\"id\":", "\"}"), ("xml", "<row ", "</row>")] {
+            let column = BlueprintColumn {
+                ordinal: 1,
+                column_type: "text".to_string(),
+                native_type: "nvarchar(100)".to_string(),
+                charset: "utf-16le".to_string(),
+                declared_max_chars: 100,
+                declared_max_bytes: 200,
+                len_avg: 160,
+                len_p95: 160,
+                style: style.to_string(),
+                ..Default::default()
+            };
+            let value = generated_text_value(&table, &column, 7, 2, 200, 0.5, None);
+            assert!(value.starts_with(opening), "{style}: {value}");
+            assert!(value.ends_with(closing), "{style}: {value}");
+            assert!(value.encode_utf16().count() * 2 <= 160, "{style}: {value}");
+        }
+    }
+
+    #[test]
+    fn short_utf16_values_preserve_representable_distinct_domains() {
+        let table = BlueprintTable {
+            rows: 1_000,
+            ..Default::default()
+        };
+        for source_bytes in [2, 4] {
+            let column = BlueprintColumn {
+                column_type: "text".into(),
+                native_type: "nvarchar(10)".into(),
+                charset: "utf-16le".into(),
+                declared_max_chars: 10,
+                declared_max_bytes: 20,
+                len_avg: source_bytes,
+                len_p95: source_bytes,
+                ..Default::default()
+            };
+            for entropy in [0.0, 0.5, 1.0] {
+                let values = (0..1_000)
+                    .map(|row| {
+                        let value = generated_text_value(
+                            &table,
+                            &column,
+                            row,
+                            0,
+                            4096,
+                            entropy,
+                            Some(1_000),
+                        );
+                        assert_eq!(value.encode_utf16().count() * 2, source_bytes as usize);
+                        value
+                    })
+                    .collect::<BTreeSet<_>>();
+                assert_eq!(values.len(), 1_000);
+            }
+        }
+    }
+
+    #[test]
+    fn short_utf16_domain_tokens_respect_the_encoded_allocation_limit() {
+        let table = BlueprintTable {
+            rows: 1_000,
+            ..Default::default()
+        };
+        let column = BlueprintColumn {
+            column_type: "text".into(),
+            native_type: "nvarchar(1)".into(),
+            charset: "utf-16le".into(),
+            len_avg: 2,
+            len_p95: 2,
+            ..Default::default()
+        };
+        for limit in [1, 2] {
+            for row in 0..1_000 {
+                let value = generated_text_value(&table, &column, row, 0, limit, 0.0, Some(1_000));
+                assert!(value.len() as u64 <= limit);
+            }
+        }
+    }
+
+    #[test]
+    fn one_unit_utf16_values_retain_a_large_representable_domain() {
+        let table = BlueprintTable {
+            rows: 40_000,
+            ..Default::default()
+        };
+        let column = BlueprintColumn {
+            column_type: "text".into(),
+            charset: "utf-16le".into(),
+            len_avg: 2,
+            len_p95: 2,
+            ..Default::default()
+        };
+        for entropy in [0.0, 0.5, 1.0] {
+            let values = (0..40_000)
+                .map(|row| {
+                    generated_text_value(&table, &column, row, 0, 4096, entropy, Some(40_000))
+                })
+                .collect::<BTreeSet<_>>();
+            assert_eq!(values.len(), 40_000);
+            assert!(values.iter().all(|v| v.encode_utf16().count() == 1));
+        }
+    }
+
+    #[test]
+    fn utf16_encoded_styles_keep_their_alphabets_and_source_budget() {
+        let table = BlueprintTable::default();
+        for (style, alphabet) in [
+            ("hex", "0123456789abcdef"),
+            ("numeric-text", "0123456789,.- "),
+            (
+                "base64",
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
+            ),
+        ] {
+            let column = BlueprintColumn {
+                column_type: "text".into(),
+                charset: "utf-16le".into(),
+                len_avg: 24,
+                len_p95: 24,
+                style: style.into(),
+                ..Default::default()
+            };
+            for entropy in [0.0, 0.5, 1.0] {
+                let values = (0..1_000)
+                    .map(|row| {
+                        let value = generated_text_value(
+                            &table,
+                            &column,
+                            row,
+                            0,
+                            4096,
+                            entropy,
+                            Some(1_000),
+                        );
+                        assert_eq!(value.encode_utf16().count() * 2, 24);
+                        assert!(
+                            value.chars().all(|ch| alphabet.contains(ch)),
+                            "{style}: {value}"
+                        );
+                        value
+                    })
+                    .collect::<BTreeSet<_>>();
+                assert_eq!(values.len(), 1_000, "{style} entropy {entropy}");
+            }
+        }
     }
 
     #[test]
@@ -3361,11 +3729,116 @@ mod tests {
             generated_timestamp(1, false, 6, 0.0),
             "2024-01-01 00:00:01.000000"
         );
-        assert_eq!(
-            generated_timestamp(1, false, 6, 1.0),
-            "2024-01-01 00:00:01.000001"
+        let high = generated_timestamp(1, false, 6, 1.0);
+        assert!(high.starts_with("2024-01-01 00:00:01."));
+        assert_eq!(high.len(), 26);
+        assert_eq!(high, generated_timestamp(1, false, 6, 1.0));
+        assert_ne!(high, "2024-01-01 00:00:01.000001");
+        // A time ordinal counts representable ticks at its declared precision.
+        assert_eq!(generated_time(1, 3, 0.0), "00:00:00.001");
+        assert_eq!(generated_time(1_000, 3, 0.0), "00:00:01.000");
+        assert_eq!(generated_time(86_400_000, 3, 0.0), "00:00:00.000");
+    }
+
+    #[test]
+    fn timestamp_ndv_is_not_interpreted_as_a_span_in_seconds() {
+        let table = BlueprintTable {
+            rows: 8192,
+            ..Default::default()
+        };
+        let column = BlueprintColumn {
+            column_type: "timestamp".into(),
+            nullable: false,
+            datetime_precision: 6,
+            cardinality: Some(crate::BlueprintCardinality {
+                measured: true,
+                sample_rows: 8192,
+                non_null_rows: 8192,
+                observed_distinct_count: 8192,
+                estimated_distinct_count: 8192,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let mut values = std::collections::HashSet::new();
+        let mut dates = std::collections::HashSet::new();
+        for row in 0..table.rows {
+            let value = blueprint_row_value_for_generated_rows_with_entropy(
+                &table,
+                &column,
+                table.rows,
+                0,
+                row,
+                0,
+                SyntheticOptions::default(),
+                Some(1.0),
+            )
+            .unwrap();
+            dates.insert(value[..10].to_vec());
+            values.insert(value);
+        }
+        assert_eq!(values.len(), 8192);
+        assert!(
+            dates.len() > 300,
+            "NDV must not compress the calendar into a few hours"
         );
-        assert_eq!(generated_time(1, 3, 0.0), "00:00:01.000");
+    }
+
+    #[test]
+    fn time_generation_preserves_a_measured_distinct_domain() {
+        let table = BlueprintTable {
+            rows: 120,
+            ..Default::default()
+        };
+        let column = BlueprintColumn {
+            column_type: "time".into(),
+            nullable: false,
+            datetime_precision: 0,
+            cardinality: Some(crate::BlueprintCardinality {
+                measured: true,
+                sample_rows: 120,
+                non_null_rows: 120,
+                observed_distinct_count: 120,
+                estimated_distinct_count: 120,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let values = (0..table.rows)
+            .map(|row| {
+                blueprint_row_value_for_generated_rows_with_entropy(
+                    &table,
+                    &column,
+                    table.rows,
+                    0,
+                    row,
+                    0,
+                    SyntheticOptions::default(),
+                    Some(1.0),
+                )
+                .expect("NOT NULL time")
+            })
+            .collect::<BTreeSet<_>>();
+        assert_eq!(values.len(), 120);
+    }
+
+    #[test]
+    fn temporal_fraction_entropy_does_not_relabel_repeated_values_or_track_seconds() {
+        for precision in [3, 6, 7, 9] {
+            let mut correlated = 0;
+            for seed in 0..4096 {
+                let fraction = generated_fractional_second(seed, precision, 1.0);
+                assert_eq!(fraction.len(), precision as usize + 1);
+                assert_eq!(fraction, generated_fractional_second(seed, precision, 1.0));
+                let units = fraction[1..].parse::<u64>().unwrap();
+                assert!(units < 10u64.pow(precision as u32));
+                correlated += usize::from(units == seed % 10u64.pow(precision as u32));
+            }
+            assert!(
+                correlated < 41,
+                "fraction follows whole-second counter at precision {precision}"
+            );
+        }
     }
 
     #[test]

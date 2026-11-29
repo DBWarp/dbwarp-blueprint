@@ -21,11 +21,7 @@ canónicos los comandos, valores, identificadores y esquemas de salida:
   --out pg-appdb.blueprint.toml --yes
 ```
 
-Para ejecuciones desatendidas, establezca `DBWARP_BLUEPRINT_LANG=fr` o una
-configuración regional estándar del proceso. Un `--lang` explícito siempre
-tiene prioridad. Los códigos DBP y los detalles de bajo nivel del controlador
-permanecen canónicos para que un error localizado se pueda buscar y compartir
-con el servicio de soporte.
+Para ejecuciones sin supervisión, configure `DBWARP_BLUEPRINT_LANG=fr` o la configuración regional estándar del proceso. Un `--lang` explícito siempre tiene prioridad. Los códigos DBP y los detalles de los controladores de bajo nivel se mantienen como están, para que un fallo localizado pueda ser buscado y citado en un informe de problemas (consulte [SUPPORT.md](SUPPORT.md)).
 
 ## Procedimiento: PostgreSQL con CA interna
 
@@ -81,10 +77,9 @@ En bases de datos con miles de tablas, aumente `--max-wall-secs` por encima de s
 ```
 
 Los modos TLS de SQL Server que verifican certificados utilizan el almacén de
-confianza del sistema operativo cuando se omite `--tls-ca`. Un archivo `.pem` o
-`.crt` proporcionado debe contener exactamente un certificado de CA y sustituye
-esas raíces. Tanto `verify-ca` como `verify-full` validan el nombre de host de la
-conexión.
+confianza del sistema operativo cuando se omite `--tls-ca`. Un paquete PEM
+`.pem` o `.crt` proporcionado, o un certificado `.der`, sustituye esas raíces.
+Tanto `verify-ca` como `verify-full` validan el nombre de host de la conexión.
 
 ## Procedimiento: token de SQL Server Entra ID
 
@@ -109,10 +104,7 @@ az account get-access-token \
   --audit-log mssql-entra.audit.txt
 ```
 
-Azure SQL presenta un certificado de una CA pública, por lo que este
-procedimiento deja `--tls-ca` sin establecer y utiliza el almacén de confianza
-del sistema operativo. Un archivo `--tls-ca` proporcionado sustituye ese almacén
-por un certificado; consulte [TLS](TLS.md).
+Azure SQL presenta un certificado de una CA pública, por lo que esta receta deja `--tls-ca` sin configurar y utiliza el almacén de confianza del sistema operativo. Un archivo `--tls-ca` proporcionado reemplaza ese almacén; consulte [TLS](TLS.md).
 
 ## Procedimiento: revisión de seguridad de solo catálogo
 
@@ -197,7 +189,7 @@ Si la salida marca muchas muestras como sesgadas o ausentes, repita la ejecució
 
 Utilice un manifiesto por lotes cuando desee un paquete revisado para varias bases de datos.
 
-`customer.batch.toml`:
+`sources.batch.toml`:
 
 ```toml
 [defaults]
@@ -234,8 +226,8 @@ Simulación:
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --dry-run
 ```
 
@@ -243,8 +235,8 @@ Ejecución:
 
 ```bash
 ./dbwarp-blueprint \
-  --batch-manifest customer.batch.toml \
-  --out-dir customer-blueprint-bundle \
+  --batch-manifest sources.batch.toml \
+  --out-dir blueprint-bundle \
   --yes
 ```
 
@@ -292,14 +284,14 @@ tags = ["lake", "events"]
 Después de una ejecución por lotes, enumere los orígenes:
 
 ```bash
-./dbwarp-blueprint --bundle-list customer-blueprint-bundle/bundle.toml
+./dbwarp-blueprint --bundle-list blueprint-bundle/bundle.toml
 ```
 
 Extraiga un origen:
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg \
   --out erp_pg.blueprint.toml
 ```
@@ -308,7 +300,7 @@ Extraiga una tabla de un origen:
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-extract customer-blueprint-bundle/bundle.toml \
+  --bundle-extract blueprint-bundle/bundle.toml \
   --select source=erp_pg,table=table-042 \
   --out erp_pg_table_042.blueprint.toml
 ```
@@ -321,8 +313,8 @@ El directorio del paquete de trabajo contiene Blueprints secundarios y auditorí
 
 ```bash
 ./dbwarp-blueprint \
-  --bundle-pack customer-blueprint-bundle \
-  --out customer-blueprint-bundle.packed.toml
+  --bundle-pack blueprint-bundle \
+  --out blueprint-bundle.packed.toml
 ```
 
 El archivo empaquetado conserva los identificadores de origen, las etiquetas,
@@ -336,7 +328,7 @@ Siga las [directrices de revisión y compartición](QUICKSTART.md#review-and-sha
 
 ```text
 blueprint-share/
-  customer-blueprint-bundle.packed.toml
+  blueprint-bundle.packed.toml
 ```
 
 ## Procedimiento: presentación sin conexión a partir de TOML revisado

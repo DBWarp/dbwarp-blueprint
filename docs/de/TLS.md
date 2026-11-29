@@ -44,10 +44,7 @@ Die standardmäßigen Vertrauensquellen sind Engine-spezifisch:
 - PostgreSQL und MySQL verwenden die in die Binärdatei kompilierten
   Mozilla-Stammzertifikate, wenn `--tls-ca` nicht angegeben ist. Ein
   bereitgestelltes PEM-Bundle ersetzt diese Stammzertifikate.
-- SQL Server verwendet den Trust Store des Betriebssystems, wenn `--tls-ca`
-  nicht angegeben ist. Eine bereitgestellte `.pem`- oder `.crt`-Datei muss
-  genau ein CA-Zertifikat enthalten und ersetzt die Stammzertifikate des
-  Betriebssystems.
+- SQL Server verwendet den Vertrauensspeicher des Betriebssystems, wenn `--tls-ca` weggelassen wird. Ein bereitgestelltes `.pem` oder `.crt` PEM-Bundle oder ein einzelnes `.der`-Zertifikat ersetzt die Betriebssystem-Root-Zertifikate. Ein führendes UTF-8-Byte-Order-Mark wird in PEM-Dateien ignoriert.
 
 Der SQL-Server-Treiber prüft den Verbindungshostnamen sowohl bei `verify-ca`
 als auch bei `verify-full`; für diese Engine ist `verify-ca` bewusst nicht

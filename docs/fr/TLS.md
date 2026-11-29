@@ -49,10 +49,7 @@ Les sources de confiance par défaut dépendent du moteur :
 - PostgreSQL et MySQL utilisent les certificats racines Mozilla intégrés au
   binaire lorsque `--tls-ca` est omis. Un bundle PEM fourni remplace ces
   certificats racines.
-- SQL Server utilise le magasin de confiance du système d'exploitation lorsque
-  `--tls-ca` est omis. Un fichier `.pem` ou `.crt` fourni doit contenir
-  exactement un certificat d'autorité de certification et remplace les
-  certificats racines du système d'exploitation.
+- SQL Server utilise le magasin de confiance du système d’exploitation lorsque `--tls-ca` est omis. Si vous fournissez un ensemble de certificats PEM (`.pem` ou `.crt`) ou un seul certificat `.der`, celui-ci remplace les certificats racines du système. Une marque d’ordre des octets UTF-8 en début de fichier est ignorée dans les fichiers PEM.
 
 Le pilote SQL Server valide le nom d'hôte de la connexion avec `verify-ca`
 comme avec `verify-full` ; pour ce moteur, `verify-ca` n'est délibérément pas

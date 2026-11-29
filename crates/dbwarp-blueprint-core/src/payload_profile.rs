@@ -111,7 +111,7 @@ fn is_compressed_iso_bmff_image(value: &[u8]) -> bool {
 
 fn postgres_bytea_text_precompressed_profile(value: &[u8]) -> (u64, bool) {
     let Some(hex) = value.strip_prefix(b"\\x") else {
-        // Keep this tolerant of a future binary-format query implementation.
+        // Keep this tolerant of bytea input that is not in text hex form.
         return (
             value.len() as u64,
             has_precompressed_container_signature(value),
